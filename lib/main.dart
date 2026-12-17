@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+typedef VocabList = List<VocabItem>;
+typedef MediaList = List<MediaSourceItem>;
+
 void main() {
   runApp(const TheSystemApp());
 }
@@ -157,6 +160,14 @@ class MediaSourceItem {
       );
 }
 
+class CaptionResult {
+  final String? title;
+  final String? text;
+  final String? error;
+
+  const CaptionResult({this.title, this.text, this.error});
+}
+
 class YouTubeCaptionFetcher {
   static String? extractVideoId(String url) {
     final trimmed = url.trim();
@@ -204,33 +215,38 @@ class YouTubeCaptionFetcher {
     }
   }
 
-  static Future> fetchGermanCaptions(String url) async {
+  static Future<CaptionResult> fetchGermanCaptions(String url) async {
     final videoId = extractVideoId(url);
     if (videoId == null) {
-      return {'error': 'رابط يوتيوب غير صالح'};
+      return const CaptionResult(error: 'رابط يوتيوب غير صالح');
     }
     try {
       final html = await _httpGet('[https://www.youtube.com/watch?v=$videoId](https://www.youtube.com/watch?v=$videoId)');
       String title = 'مقطع يوتيوب ($videoId)';
       final titleMatch =
           RegExp(r'<title>(.*?)</title>', dotAll: true).firstMatch(html);
-      if (titleMatch != null) {
-        title = _unescapeHtml(titleMatch.group(1)!.replaceAll(' - YouTube', ''));
+      final rawTitle = titleMatch?.group(1);
+      if (rawTitle != null) {
+        title = _unescapeHtml(rawTitle.replaceAll(' - YouTube', ''));
       }
 
       final tracksMatch =
           RegExp(r'"captionTracks":(\[.*?\])', dotAll: true).firstMatch(html);
-      if (tracksMatch == null) {
-        return {
-          'title': title,
-          'error':
-              'لا توجد ترجمة مدمجة لهذا الفيديو (أو يوتيوب حجب السحب التلقائي). يمكنك لصق النص يدوياً.'
-        };
+      final rawTracks = tracksMatch?.group(1);
+      if (rawTracks == null) {
+        return CaptionResult(
+          title: title,
+          error:
+              'لا توجد ترجمة مدمجة لهذا الفيديو (أو يوتيوب حجب السحب التلقائي). يمكنك لصق النص يدوياً.',
+        );
       }
 
-      final decoded = jsonDecode(tracksMatch.group(1)!);
+      final decoded = jsonDecode(rawTracks);
       if (decoded is! List || decoded.isEmpty) {
-        return {'title': title, 'error': 'لم يتم العثور على مسارات ترجمة.'};
+        return CaptionResult(
+          title: title,
+          error: 'لم يتم العثور على مسارات ترجمة.',
+        );
       }
 
       Map? chosen;
@@ -243,29 +259,38 @@ class YouTubeCaptionFetcher {
           }
         }
       }
-      chosen ??= decoded.first is Map ? decoded.first as Map : null;
-      if (chosen == null || chosen['baseUrl'] == null) {
-        return {'title': title, 'error': 'تعذّر قراءة رابط الترجمة.'};
+      if (chosen == null && decoded.first is Map) {
+        chosen = decoded.first as Map;
+      }
+      final rawBaseUrl = chosen != null ? chosen['baseUrl'] : null;
+      if (rawBaseUrl == null) {
+        return CaptionResult(
+          title: title,
+          error: 'تعذّر قراءة رابط الترجمة.',
+        );
       }
 
-      final capUrl = chosen['baseUrl'].toString().replaceAll(r'\u0026', '&');
+      final capUrl = rawBaseUrl.toString().replaceAll(r'\u0026', '&');
       final xml = await _httpGet(capUrl);
       final textRx = RegExp(r'<text[^>]*>(.*?)</text>', dotAll: true);
-      final lines = <String>[];
+      final List<String> lines = [];
       for (final m in textRx.allMatches(xml)) {
         final line = _unescapeHtml(m.group(1) ?? '');
         if (line.isNotEmpty) lines.add(line);
       }
 
       if (lines.isEmpty) {
-        return {'title': title, 'error': 'ملف الترجمة فارغ.'};
+        return CaptionResult(
+          title: title,
+          error: 'ملف الترجمة فارغ.',
+        );
       }
-      return {'title': title, 'text': lines.join('\n')};
+      return CaptionResult(title: title, text: lines.join('\n'));
     } catch (_) {
-      return {
-        'error':
-            'تعذّر الاتصال بيوتيوب حالياً. تأكد من الإنترنت أو الصق نص الترجمة يدوياً.'
-      };
+      return const CaptionResult(
+        error:
+            'تعذّر الاتصال بيوتيوب حالياً. تأكد من الإنترنت أو الصق نص الترجمة يدوياً.',
+      );
     }
   }
 }
@@ -279,9 +304,10 @@ class LocalStore {
   static const String _mediaFileName = 'the_system_media_v1.json';
 
   static Future<String?> _getWritableDir() async {
-    if (_cachedFile != null) return _cachedFile!.parent.path;
+    final existing = _cachedFile;
+    if (existing != null) return existing.parent.path;
 
-    final candidates = <String>[];
+    final List<String> candidates = [];
 
     if (Platform.isAndroid) {
       String pkg = '';
@@ -333,7 +359,7 @@ class LocalStore {
     return null;
   }
 
-  static Future<List<VocabItem>> load() async {
+  static Future<VocabList> load() async {
     try {
       await _getWritableDir();
       final file = _cachedFile;
@@ -351,7 +377,7 @@ class LocalStore {
     }
   }
 
-  static Future<bool> save(List<VocabItem> items) async {
+  static Future<bool> save(VocabList items) async {
     try {
       await _getWritableDir();
       final file = _cachedFile;
@@ -388,7 +414,7 @@ class LocalStore {
     } catch (_) {}
   }
 
-  static Future<List<MediaSourceItem>> loadMedia() async {
+  static Future<MediaList> loadMedia() async {
     try {
       await _getWritableDir();
       final f = _cachedMediaFile;
@@ -404,7 +430,7 @@ class LocalStore {
     }
   }
 
-  static Future<void> saveMedia(List<MediaSourceItem> list) async {
+  static Future<void> saveMedia(MediaList list) async {
     try {
       await _getWritableDir();
       final f = _cachedMediaFile;
@@ -426,8 +452,8 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _tabIndex = 4;
-  List<VocabItem> _vocab = [];
-  List<MediaSourceItem> _mediaList = [];
+  VocabList _vocab = [];
+  MediaList _mediaList = [];
   String _searchQuery = '';
   String _medSearch = '';
   String _levelFilter = 'ALL';
@@ -446,7 +472,7 @@ class _MainShellState extends State<MainShell> {
   List<String> _quizOptions = [];
 
   // Matching game state
-  List<VocabItem> _matchPool = [];
+  VocabList _matchPool = [];
   String? _pickedDeId;
   String? _pickedArId;
   Set<String> _matchedIds = {};
@@ -550,11 +576,13 @@ class _MainShellState extends State<MainShell> {
     final isEdit = editTarget != null;
     final isPrefill = prefillWord != null && prefillWord.isNotEmpty;
     final ctrl = TextEditingController();
-    final deCtrl =
-        TextEditingController(text: editTarget?.displayForm ?? prefillWord ?? '');
+    final deCtrl = TextEditingController(
+      text: editTarget?.displayForm ?? prefillWord ?? '',
+    );
     final arCtrl = TextEditingController(text: editTarget?.translationAr ?? '');
     final exDeCtrl = TextEditingController(
-        text: editTarget?.exampleDe ?? prefillExample ?? '');
+      text: editTarget?.exampleDe ?? prefillExample ?? '',
+    );
     final exArCtrl = TextEditingController(text: editTarget?.exampleAr ?? '');
     final layCtrl = TextEditingController(text: editTarget?.medicalLay ?? '');
     String selectedType = editTarget?.type ?? 'Nomen';
@@ -567,7 +595,8 @@ class _MainShellState extends State<MainShell> {
     }
     bool isMed = editTarget != null
         ? editTarget.domain == 'medical'
-        : (defaultMedical || (isPrefill && _medRx.hasMatch(prefillWord)));
+        : (defaultMedical ||
+            (prefillWord != null && _medRx.hasMatch(prefillWord)));
     bool replaceAll = false;
     String xrayReport = '';
     int modalTab = (isEdit || isPrefill) ? 1 : 0;
@@ -642,8 +671,9 @@ class _MainShellState extends State<MainShell> {
                         TextButton.icon(
                           onPressed: () async {
                             final data = await Clipboard.getData('text/plain');
-                            if (data?.text != null) {
-                              ctrl.text = data!.text!;
+                            final pasted = data?.text;
+                            if (pasted != null) {
+                              ctrl.text = pasted;
                               setModalState(() {});
                             }
                           },
@@ -760,7 +790,7 @@ class _MainShellState extends State<MainShell> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: selectedLevel,
+                            initialValue: selectedLevel,
                             decoration: const InputDecoration(
                               labelText: 'المستوى',
                               filled: true,
@@ -779,7 +809,7 @@ class _MainShellState extends State<MainShell> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: selectedType,
+                            initialValue: selectedType,
                             decoration: const InputDecoration(
                               labelText: 'النوع',
                               filled: true,
@@ -843,7 +873,7 @@ class _MainShellState extends State<MainShell> {
                       onPressed: () {
                         final de = deCtrl.text.trim();
                         if (de.isEmpty) return;
-                        if (isEdit) {
+                        if (editTarget != null) {
                           setState(() {
                             editTarget.displayForm = de;
                             editTarget.lemma = de.toLowerCase();
@@ -902,14 +932,20 @@ class _MainShellState extends State<MainShell> {
       final cleaned = _extractJsonPayload(raw);
       if (cleaned.isEmpty) return '❌ الحقل فارغ، الصق JSON أولاً';
       final decoded = jsonDecode(cleaned);
-      final List items =
-          decoded is List ? decoded : (decoded['vocabulary'] ?? []);
-      final baseList = replaceExisting ? <VocabItem>[] : _vocab;
+      final List items;
+      if (decoded is List) {
+        items = decoded;
+      } else if (decoded is Map && decoded['vocabulary'] is List) {
+        items = decoded['vocabulary'] as List;
+      } else {
+        items = [];
+      }
+      final VocabList baseList = replaceExisting ? [] : _vocab;
       final existingMap = {for (var v in baseList) v.lemma: v};
 
       int newGen = 0, newMed = 0, exist = 0;
       final Map<String, int> typeCounts = {};
-      final List<VocabItem> toAdd = [];
+      final VocabList toAdd = [];
 
       for (final it in items) {
         if (it is! Map) continue;
@@ -919,9 +955,10 @@ class _MainShellState extends State<MainShell> {
             .toLowerCase()
             .trim();
         if (lm.isEmpty) continue;
-        if (existingMap.containsKey(lm)) {
+        final existingItem = existingMap[lm];
+        if (existingItem != null) {
           exist++;
-          if (commit) existingMap[lm]!.occurrences++;
+          if (commit) existingItem.occurrences++;
         } else {
           final dom = _detectDomain(mapIt);
           final tp = (mapIt['type'] ?? 'Nomen').toString();
@@ -973,7 +1010,7 @@ class _MainShellState extends State<MainShell> {
     _prepareTrainingRound();
   }
 
-  List<VocabItem> get _trainingPool {
+  VocabList get _trainingPool {
     var list = _vocab
         .where((v) => _filterMedicalOnly ? v.domain == 'medical' : true)
         .toList();
@@ -1014,11 +1051,11 @@ class _MainShellState extends State<MainShell> {
           .toSet()
           .toList();
       distractors.shuffle(_rng);
-      final opts = <String>[correct, ...distractors.take(3)];
+      final List<String> opts = [correct, ...distractors.take(3)];
       opts.shuffle(_rng);
       _quizOptions = opts;
     } else if (_trainingMode == 3) {
-      final copy = List<VocabItem>.from(pool);
+      final copy = VocabList.from(pool);
       copy.shuffle(_rng);
       _matchPool = copy.take(min(4, copy.length)).toList();
       _pickedDeId = null;
@@ -1058,11 +1095,12 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _evaluateMatchSelection() {
-    if (_pickedDeId == null || _pickedArId == null) return;
-    if (_pickedDeId == _pickedArId) {
-      final matchedId = _pickedDeId!;
+    final deId = _pickedDeId;
+    final arId = _pickedArId;
+    if (deId == null || arId == null) return;
+    if (deId == arId) {
       setState(() {
-        _matchedIds.add(matchedId);
+        _matchedIds.add(deId);
         _pickedDeId = null;
         _pickedArId = null;
         _wrongPairNote = null;
@@ -1145,15 +1183,16 @@ class _MainShellState extends State<MainShell> {
                                 .fetchGermanCaptions(urlCtrl.text);
                             setModalState(() {
                               fetching = false;
-                              if (res['title'] != null &&
-                                  titleCtrl.text.trim().isEmpty) {
-                                titleCtrl.text = res['title']!;
+                              final t = res.title;
+                              if (t != null && titleCtrl.text.trim().isEmpty) {
+                                titleCtrl.text = t;
                               }
-                              if (res['text'] != null) {
-                                srtCtrl.text = res['text']!;
+                              final txt = res.text;
+                              if (txt != null) {
+                                srtCtrl.text = txt;
                                 statusMsg = '✅ تم سحب الترجمة بنجاح!';
                               } else {
-                                statusMsg = '⚠️ ${res['error'] ?? 'فشل السحب'}';
+                                statusMsg = '⚠️ ${res.error ?? 'فشل السحب'}';
                               }
                             });
                           },
@@ -1325,9 +1364,11 @@ class _MainShellState extends State<MainShell> {
                                   .split(RegExp(r'\s+'))
                                   .map((rawWord) {
                                 final cleanWord = rawWord.replaceAll(
-                                    RegExp(
-                                        r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$'),
-                                    '');
+                                  RegExp(
+                                    r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
+                                  ),
+                                  '',
+                                );
                                 final exists = cleanWord.isNotEmpty &&
                                     _vocab.any((v) =>
                                         v.lemma == cleanWord.toLowerCase() ||
@@ -1432,12 +1473,13 @@ class _MainShellState extends State<MainShell> {
 
   void _extractJsonFromSrt(MediaSourceItem media) {
     final cleanedLines = _parseSentences(media.srtText).join(' ');
-    final wordRx = RegExp(r'\b[A-Za-zÄÖÜäöüß]{4,}\b');
-    final seen = <String>{};
+    final wordRx = RegExp(r'[A-Za-zÄÖÜäöüß]{4,}');
+    final Set<String> seen = {};
     final List entries = [];
 
     for (final m in wordRx.allMatches(cleanedLines)) {
-      final w = m.group(0)!;
+      final w = m.group(0);
+      if (w == null) continue;
       final low = w.toLowerCase();
       if (seen.contains(low)) continue;
       seen.add(low);
