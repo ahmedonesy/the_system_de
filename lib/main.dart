@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 typedef VocabList = List<VocabItem>;
 typedef MediaList = List<MediaSourceItem>;
+typedef ShadowList = List<ShadowSentenceItem>;
 
 void main() {
   runApp(const TheSystemApp());
@@ -35,6 +40,22 @@ class TheSystemApp extends StatelessWidget {
   }
 }
 
+class TimedCue {
+  final int index;
+  final int startMs;
+  final int endMs;
+  final String text;
+
+  TimedCue({
+    required this.index,
+    required this.startMs,
+    required this.endMs,
+    required this.text,
+  });
+
+  bool get hasTiming => endMs > startMs;
+}
+
 class VocabItem {
   String id;
   String lemma;
@@ -46,6 +67,9 @@ class VocabItem {
   String translationAr;
   String exampleDe;
   String exampleAr;
+  String audioPath;
+  int audioStartMs;
+  int audioEndMs;
   int occurrences;
   int reps;
   int intervalDays;
@@ -62,6 +86,9 @@ class VocabItem {
     this.translationAr = '',
     this.exampleDe = '',
     this.exampleAr = '',
+    this.audioPath = '',
+    this.audioStartMs = 0,
+    this.audioEndMs = 0,
     this.occurrences = 1,
     this.reps = 0,
     this.intervalDays = 0,
@@ -73,6 +100,8 @@ class VocabItem {
       nextReviewMs <= DateTime.now().millisecondsSinceEpoch;
 
   bool get isMastered => reps >= 3 && intervalDays >= 6;
+
+  bool get hasAudio => audioPath.isNotEmpty && audioEndMs > audioStartMs;
 
   String? get article {
     final trimmed = displayForm.trim();
@@ -100,6 +129,9 @@ class VocabItem {
         'translation_ar': translationAr,
         'example_de': exampleDe,
         'example_ar': exampleAr,
+        'audio_path': audioPath,
+        'audio_start_ms': audioStartMs,
+        'audio_end_ms': audioEndMs,
         'occurrences': occurrences,
         'reps': reps,
         'interval_days': intervalDays,
@@ -121,6 +153,9 @@ class VocabItem {
         translationAr: (j['translation_ar'] ?? '').toString(),
         exampleDe: (j['example_de'] ?? '').toString(),
         exampleAr: (j['example_ar'] ?? '').toString(),
+        audioPath: (j['audio_path'] ?? '').toString(),
+        audioStartMs: int.tryParse('${j['audio_start_ms'] ?? 0}') ?? 0,
+        audioEndMs: int.tryParse('${j['audio_end_ms'] ?? 0}') ?? 0,
         occurrences: int.tryParse('${j['occurrences'] ?? 1}') ?? 1,
         reps: int.tryParse('${j['reps'] ?? 0}') ?? 0,
         intervalDays: int.tryParse('${j['interval_days'] ?? 0}') ?? 0,
@@ -133,6 +168,7 @@ class MediaSourceItem {
   String title;
   String url;
   String srtText;
+  String audioPath;
   int createdAtMs;
 
   MediaSourceItem({
@@ -140,14 +176,19 @@ class MediaSourceItem {
     required this.title,
     required this.url,
     required this.srtText,
+    this.audioPath = '',
     required this.createdAtMs,
   });
+
+  bool get hasAudioFile =>
+      audioPath.isNotEmpty && File(audioPath).existsSync();
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         'url': url,
         'srt_text': srtText,
+        'audio_path': audioPath,
         'created_at_ms': createdAtMs,
       };
 
@@ -157,7 +198,69 @@ class MediaSourceItem {
         title: (j['title'] ?? 'مقطع ألماني').toString(),
         url: (j['url'] ?? '').toString(),
         srtText: (j['srt_text'] ?? '').toString(),
+        audioPath: (j['audio_path'] ?? '').toString(),
         createdAtMs: int.tryParse('${j['created_at_ms'] ?? 0}') ?? 0,
+      );
+}
+
+class ShadowSentenceItem {
+  String id;
+  String textDe;
+  String textAr;
+  String mediaTitle;
+  String audioPath;
+  int startMs;
+  int endMs;
+  int reps;
+  int nextReviewMs;
+  int createdAtMs;
+
+  ShadowSentenceItem({
+    required this.id,
+    required this.textDe,
+    this.textAr = '',
+    this.mediaTitle = '',
+    this.audioPath = '',
+    this.startMs = 0,
+    this.endMs = 0,
+    this.reps = 0,
+    this.nextReviewMs = 0,
+    required this.createdAtMs,
+  });
+
+  bool get hasAudio => audioPath.isNotEmpty && endMs > startMs;
+
+  bool get isDue =>
+      nextReviewMs == 0 ||
+      nextReviewMs <= DateTime.now().millisecondsSinceEpoch;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'text_de': textDe,
+        'text_ar': textAr,
+        'media_title': mediaTitle,
+        'audio_path': audioPath,
+        'start_ms': startMs,
+        'end_ms': endMs,
+        'reps': reps,
+        'next_review_ms': nextReviewMs,
+        'created_at_ms': createdAtMs,
+      };
+
+  factory ShadowSentenceItem.fromJson(Map<String, dynamic> j) =>
+      ShadowSentenceItem(
+        id: j['id']?.toString() ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
+        textDe: (j['text_de'] ?? j['sentence_de'] ?? '').toString().trim(),
+        textAr: (j['text_ar'] ?? j['sentence_ar'] ?? '').toString().trim(),
+        mediaTitle: (j['media_title'] ?? '').toString(),
+        audioPath: (j['audio_path'] ?? '').toString(),
+        startMs: int.tryParse('${j['start_ms'] ?? j['audio_start_ms'] ?? 0}') ?? 0,
+        endMs: int.tryParse('${j['end_ms'] ?? j['audio_end_ms'] ?? 0}') ?? 0,
+        reps: int.tryParse('${j['reps'] ?? 0}') ?? 0,
+        nextReviewMs: int.tryParse('${j['next_review_ms'] ?? 0}') ?? 0,
+        createdAtMs: int.tryParse('${j['created_at_ms'] ?? 0}') ??
+            DateTime.now().millisecondsSinceEpoch,
       );
 }
 
@@ -165,9 +268,11 @@ class LocalStore {
   static File? _cachedFile;
   static File? _cachedMetaFile;
   static File? _cachedMediaFile;
+  static File? _cachedShadowFile;
   static const String _fileName = 'the_system_vocab_v1.json';
   static const String _metaFileName = 'the_system_meta_v1.json';
   static const String _mediaFileName = 'the_system_media_v1.json';
+  static const String _shadowFileName = 'the_system_shadow_v1.json';
 
   static Future<String?> _getWritableDir() async {
     final existing = _cachedFile;
@@ -191,8 +296,8 @@ class LocalStore {
         candidates.add('/data/data/$pkg/files');
         candidates.add('/data/user/0/$pkg/app_flutter');
       }
-      candidates.add('/data/user/0/com.ahmedonesy.the_system_v5/files');
-      candidates.add('/data/data/com.ahmedonesy.the_system_v5/files');
+      candidates.add('/data/user/0/com.ahmedonesy.the_system_v6/files');
+      candidates.add('/data/data/com.ahmedonesy.the_system_v6/files');
     }
 
     final home = Platform.environment['HOME'];
@@ -219,10 +324,21 @@ class LocalStore {
         _cachedFile = File('$dirPath/$_fileName');
         _cachedMetaFile = File('$dirPath/$_metaFileName');
         _cachedMediaFile = File('$dirPath/$_mediaFileName');
+        _cachedShadowFile = File('$dirPath/$_shadowFileName');
         return dirPath;
       } catch (_) {}
     }
     return null;
+  }
+
+  static Future<Directory?> getAudioDir() async {
+    final base = await _getWritableDir();
+    if (base == null) return null;
+    final dir = Directory('$base/audio');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
   }
 
   static Future<VocabList> load() async {
@@ -256,27 +372,27 @@ class LocalStore {
     }
   }
 
-  static Future<int> loadXp() async {
+  static Future> loadMeta() async {
     try {
       await _getWritableDir();
       final f = _cachedMetaFile;
-      if (f == null || !await f.exists()) return 0;
+      if (f == null || !await f.exists()) return {};
       final raw = jsonDecode(await f.readAsString());
       if (raw is Map) {
-        return int.tryParse('${raw['xp'] ?? 0}') ?? 0;
+        return Map<String, dynamic>.from(raw);
       }
-      return 0;
+      return {};
     } catch (_) {
-      return 0;
+      return {};
     }
   }
 
-  static Future<void> saveXp(int xp) async {
+  static Future<void> saveMeta(Map<String, dynamic> meta) async {
     try {
       await _getWritableDir();
       final f = _cachedMetaFile;
       if (f == null) return;
-      await f.writeAsString(jsonEncode({'xp': xp}), flush: true);
+      await f.writeAsString(jsonEncode(meta), flush: true);
     } catch (_) {}
   }
 
@@ -307,6 +423,34 @@ class LocalStore {
       );
     } catch (_) {}
   }
+
+  static Future<ShadowList> loadShadows() async {
+    try {
+      await _getWritableDir();
+      final f = _cachedShadowFile;
+      if (f == null || !await f.exists()) return [];
+      final decoded = jsonDecode(await f.readAsString());
+      if (decoded is! List) return [];
+      return decoded
+          .whereType()
+          .map((e) => ShadowSentenceItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveShadows(ShadowList list) async {
+    try {
+      await _getWritableDir();
+      final f = _cachedShadowFile;
+      if (f == null) return;
+      await f.writeAsString(
+        jsonEncode(list.map((e) => e.toJson()).toList()),
+        flush: true,
+      );
+    } catch (_) {}
+  }
 }
 
 class MainShell extends StatefulWidget {
@@ -316,10 +460,11 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
-  int _tabIndex = 0; // Start on Roadmap / Skill Tree
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  int _tabIndex = 0;
   VocabList _vocab = [];
   MediaList _mediaList = [];
+  ShadowList _shadows = [];
   String _searchQuery = '';
   String _medSearch = '';
   String _levelFilter = 'ALL';
@@ -327,6 +472,21 @@ class _MainShellState extends State<MainShell> {
   bool _dueOnlyFilter = false;
   bool _storageOk = true;
   int _xp = 0;
+
+  // API & Bridge settings
+  String _apiKey = '';
+  String _apiModel = 'gemini-2.5-flash';
+  MediaSourceItem? _activeBridgeMedia;
+  String? _detectedClipJson;
+  String _lastDismissedClip = '';
+  bool _apiBusy = false;
+
+  // Audio playback state
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  Timer? _audioStopTimer;
+  String? _playingKey;
+  double _playbackRate = 1.0;
+  String? _downloadingMediaId;
 
   // Training state
   int _trainingMode = 0; // 0: SRS, 1: Quiz, 2: Article, 3: Match
@@ -345,8 +505,8 @@ class _MainShellState extends State<MainShell> {
   Set<String> _matchedIds = {};
   String? _wrongPairNote;
 
-  // YouTube WebView state (lazy & safe)
-  int _mediaSubTab = 0; // 0: Embedded YouTube, 1: Saved Clips
+  // YouTube WebView state
+  int _mediaSubTab = 0; // 0: YouTube, 1: Saved Clips, 2: Saved Shadows
   WebViewController? _webCtrl;
   bool _webExtracting = false;
   String? _webError;
@@ -361,15 +521,257 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadData();
   }
 
-  void _ensureWebViewInit({String initialUrl = 'https://m.youtube.com'}) {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _audioStopTimer?.cancel();
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkClipboardForBridgeJson();
+    }
+  }
+
+  Future<void> _checkClipboardForBridgeJson() async {
+    try {
+      final data = await Clipboard.getData('text/plain');
+      final raw = data?.text?.trim() ?? '';
+      if (raw.isEmpty || raw == _lastDismissedClip) return;
+      final cleaned = _extractJsonPayload(raw);
+      if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) return;
+      final decoded = jsonDecode(cleaned);
+      bool looksValid = false;
+      if (decoded is Map &&
+          (decoded['vocabulary'] is List ||
+              decoded['shadowing_sentences'] is List)) {
+        looksValid = true;
+      } else if (decoded is List &&
+          decoded.isNotEmpty &&
+          decoded.first is Map &&
+          (decoded.first['display_form'] != null ||
+              decoded.first['lemma'] != null)) {
+        looksValid = true;
+      }
+      if (looksValid && mounted) {
+        setState(() {
+          _detectedClipJson = cleaned;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _playAudioSegment({
+    required String keyId,
+    required String path,
+    required int startMs,
+    required int endMs,
+  }) async {
+    if (_playingKey == keyId) {
+      await _stopAudio();
+      return;
+    }
+    if (path.isEmpty || !File(path).existsSync()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ ملف الصوت غير موجود. حمّله أو أرفقه من الدرس أولاً.'),
+          ),
+        );
+      }
+      return;
+    }
+    try {
+      _audioStopTimer?.cancel();
+      await _audioPlayer.stop();
+      setState(() => _playingKey = keyId);
+      await _audioPlayer.setSource(DeviceFileSource(path));
+      await _audioPlayer.setPlaybackRate(_playbackRate);
+      if (startMs > 0) {
+        await _audioPlayer.seek(Duration(milliseconds: startMs));
+      }
+      await _audioPlayer.resume();
+      final spanMs = max(600, endMs - startMs);
+      final adjustedMs = (spanMs / _playbackRate).round() + 180;
+      _audioStopTimer = Timer(Duration(milliseconds: adjustedMs), () {
+        _stopAudio();
+      });
+    } catch (_) {
+      await _stopAudio();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('⚠️ تعذّر تشغيل المقطع الصوتي.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _stopAudio() async {
+    _audioStopTimer?.cancel();
+    try {
+      await _audioPlayer.stop();
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _playingKey = null);
+    }
+  }
+
+  Future<void> _downloadYoutubeAudio(MediaSourceItem media) async {
+    if (media.url.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ لا يوجد رابط يوتيوب محفوظ لهذا الدرس.')),
+      );
+      return;
+    }
+    setState(() => _downloadingMediaId = media.id);
+    YoutubeExplode? yt;
+    try {
+      yt = YoutubeExplode();
+      final manifest = await yt.videos.streamsClient.getManifest(media.url);
+      final audios = manifest.audioOnly;
+      if (audios.isEmpty) {
+        throw Exception('No audio stream found');
+      }
+      final streamInfo = audios.withHighestBitrate();
+      final dir = await LocalStore.getAudioDir();
+      if (dir == null) throw Exception('No writable audio directory');
+      final ext = streamInfo.container.name.toLowerCase();
+      final safeExt = ext.isEmpty ? 'm4a' : ext;
+      final outFile = File('${dir.path}/audio_${media.id}.$safeExt');
+      final stream = yt.videos.streamsClient.get(streamInfo);
+      final sink = outFile.openWrite();
+      await stream.pipe(sink);
+      await sink.flush();
+      await sink.close();
+
+      setState(() {
+        media.audioPath = outFile.path;
+        _downloadingMediaId = null;
+      });
+      await LocalStore.saveMedia(_mediaList);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ تم تحميل الصوت الأصلي وحفظه أوفلاين بنجاح!'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _downloadingMediaId = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '⚠️ رفض يوتيوب التحميل المباشر لهذا الفيديو. استخدم زر «إرفاق صوت» من هاتفك.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      yt?.close();
+    }
+  }
+
+  Future<void> _attachLocalAudio(MediaSourceItem media) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+      final picked = result?.files.single.path;
+      if (picked == null || picked.isEmpty) return;
+      final dir = await LocalStore.getAudioDir();
+      if (dir == null) return;
+      final parts = picked.split('.');
+      final ext = parts.length > 1 ? parts.last.toLowerCase() : 'mp3';
+      final dest = File('${dir.path}/audio_${media.id}.$ext');
+      await File(picked).copy(dest.path);
+      setState(() {
+        media.audioPath = dest.path;
+      });
+      await LocalStore.saveMedia(_mediaList);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ تم ربط ملف الصوت وحفظه داخل التطبيق أوفلاين!'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('⚠️ تعذّر اختيار ملف الصوت.')),
+        );
+      }
+    }
+  }
+
+  static const String _jsInterceptor = r'''
+    (function() {
+      if (window.__sysHookInstalled) return;
+      window.__sysHookInstalled = true;
+      window.__sysCapCache = { url: '', title: '', raw: '' };
+
+      const origFetch = window.fetch;
+      window.fetch = async function(...args) {
+        const resp = await origFetch.apply(this, args);
+        try {
+          const reqUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+          if (reqUrl.includes('api/timedtext')) {
+            const clone = resp.clone();
+            const txt = await clone.text();
+            if (txt && txt.length > 20) {
+              window.__sysCapCache = {
+                url: window.location.href,
+                title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+                raw: txt
+              };
+            }
+          }
+        } catch (_) {}
+        return resp;
+      };
+
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function(method, url) {
+        this.__sysUrl = url || '';
+        return origOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function() {
+        this.addEventListener('load', function() {
+          try {
+            if (this.__sysUrl && this.__sysUrl.includes('api/timedtext') && this.responseText && this.responseText.length > 20) {
+              window.__sysCapCache = {
+                url: window.location.href,
+                title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+                raw: this.responseText
+              };
+            }
+          } catch (_) {}
+        });
+        return origSend.apply(this, arguments);
+      };
+    })();
+  ''';
+
+  void _ensureWebViewInit({String initialUrl = '[https://m.youtube.com](https://m.youtube.com)'}) {
     if (_webCtrl != null) return;
     try {
       final ctrl = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF030712))
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onPageFinished: (_) {
+              _webCtrl?.runJavaScript(_jsInterceptor);
+            },
+          ),
+        )
         ..addJavaScriptChannel(
           'SystemChannel',
           onMessageReceived: (JavaScriptMessage msg) {
@@ -385,30 +787,40 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  void _handleWebChannelMessage(String raw) {
+  Future<void> _handleWebChannelMessage(String raw) async {
     if (!mounted) return;
-    setState(() => _webExtracting = false);
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return;
-      final err = decoded['error']?.toString();
-      if (err != null && err.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('⚠️ $err')),
-        );
+      if (decoded is! Map) {
+        setState(() => _webExtracting = false);
         return;
       }
-      final title = (decoded['title'] ?? 'مقطع يوتيوب').toString().trim();
       final url = (decoded['url'] ?? '').toString().trim();
-      final text = (decoded['text'] ?? '').toString().trim();
+      final title = (decoded['title'] ?? 'مقطع يوتيوب').toString().trim();
+      String text = (decoded['text'] ?? '').toString().trim();
+      final err = decoded['error']?.toString();
+
+      if (text.isEmpty && url.contains('youtube.com') ||
+          (text.isEmpty && url.contains('youtu.be'))) {
+        final fallback = await _fetchTimedSrtViaExplode(url);
+        if (fallback != null && fallback.isNotEmpty) {
+          text = fallback;
+        }
+      }
+
+      setState(() => _webExtracting = false);
+
       if (text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('⚠️ لم يتم العثور على نص ترجمة لهذا الفيديو.'),
+          SnackBar(
+            content: Text(
+              '⚠️ ${err ?? 'شغّل الفيديو وفعّل الترجمة (CC) لثانية ثم اضغط السحب، أو الصق SRT يدوياً.'}',
+            ),
           ),
         );
         return;
       }
+
       final item = MediaSourceItem(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         title: title.isEmpty ? 'مقطع يوتيوب' : title,
@@ -419,19 +831,64 @@ class _MainShellState extends State<MainShell> {
       setState(() {
         _mediaList.insert(0, item);
         _mediaSubTab = 1;
+        _activeBridgeMedia = item;
       });
-      LocalStore.saveMedia(_mediaList);
+      await LocalStore.saveMedia(_mediaList);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('✅ تم سحب الترجمة وحفظها في المقاطع!'),
+          content: Text('✅ تم سحب السكربت بالتوقيت الدقيق! يمكنك الآن تحميل الصوت أو إرساله للتحليل.'),
         ),
       );
-      _openShadowingReader(item);
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('⚠️ تعذّر قراءة البيانات من الصفحة.')),
-      );
+      if (mounted) {
+        setState(() => _webExtracting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('⚠️ تعذّر قراءة البيانات من الصفحة.')),
+        );
+      }
     }
+  }
+
+  Future<String?> _fetchTimedSrtViaExplode(String url) async {
+    YoutubeExplode? yt;
+    try {
+      yt = YoutubeExplode();
+      final manifest = await yt.videos.closedCaptions.getManifest(url);
+      if (manifest.tracks.isEmpty) return null;
+      final deTracks = manifest.getByLanguage('de');
+      final trackInfo =
+          deTracks.isNotEmpty ? deTracks.first : manifest.tracks.first;
+      final track = await yt.videos.closedCaptions.get(trackInfo);
+      final buf = StringBuffer();
+      int idx = 1;
+      for (final cap in track.captions) {
+        final t = cap.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (t.isEmpty) continue;
+        final start = _formatSrtTime(cap.offset.inMilliseconds);
+        final end = _formatSrtTime((cap.offset + cap.duration).inMilliseconds);
+        buf.writeln(idx++);
+        buf.writeln('$start --> $end');
+        buf.writeln(t);
+        buf.writeln();
+      }
+      return buf.toString().trim();
+    } catch (_) {
+      return null;
+    } finally {
+      yt?.close();
+    }
+  }
+
+  String _formatSrtTime(int ms) {
+    final safe = max(0, ms);
+    final h = safe ~/ 3600000;
+    final m = (safe % 3600000) ~/ 60000;
+    final s = (safe % 60000) ~/ 1000;
+    final rem = safe % 1000;
+    String two(int n) => n.toString().padLeft(2, '0');
+    String three(int n) => n.toString().padLeft(3, '0');
+    return '${two(h)}:${two(m)}:${two(s)},${three(rem)}';
   }
 
   Future<void> _extractCaptionsFromWebView() async {
@@ -440,61 +897,100 @@ class _MainShellState extends State<MainShell> {
     setState(() => _webExtracting = true);
     const js = r'''
       (async function() {
+        function fmtTime(ms) {
+          ms = Math.max(0, Math.floor(ms));
+          const h = Math.floor(ms / 3600000);
+          const m = Math.floor((ms % 3600000) / 60000);
+          const s = Math.floor((ms % 60000) / 1000);
+          const r = ms % 1000;
+          const p2 = n => String(n).padStart(2, '0');
+          const p3 = n => String(n).padStart(3, '0');
+          return p2(h) + ':' + p2(m) + ':' + p2(s) + ',' + p3(r);
+        }
+
+        function parseRawToSrt(raw) {
+          if (!raw) return '';
+          raw = raw.trim();
+          const out = [];
+          let idx = 1;
+          if (raw.startsWith('{')) {
+            try {
+              const j = JSON.parse(raw);
+              const events = j.events || [];
+              for (const ev of events) {
+                if (!ev.segs) continue;
+                const txt = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+                if (!txt) continue;
+                const st = ev.tStartMs || 0;
+                const dur = ev.dDurationMs || 2500;
+                out.push(idx++ + '\n' + fmtTime(st) + ' --> ' + fmtTime(st + dur) + '\n' + txt);
+              }
+              return out.join('\n\n');
+            } catch (_) {}
+          }
+          try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(raw, 'text/xml');
+            const nodes = doc.getElementsByTagName('text');
+            for (let i = 0; i < nodes.length; i++) {
+              const t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
+              if (!t) continue;
+              const st = Math.round(parseFloat(nodes[i].getAttribute('start') || '0') * 1000);
+              const dur = Math.round(parseFloat(nodes[i].getAttribute('dur') || '2.5') * 1000);
+              out.push(idx++ + '\n' + fmtTime(st) + ' --> ' + fmtTime(st + dur) + '\n' + t);
+            }
+            return out.join('\n\n');
+          } catch (_) {}
+          return '';
+        }
+
         try {
           const url = window.location.href;
           const title = (document.title || 'YouTube').replace(' - YouTube', '').trim();
+          if (window.__sysCapCache && window.__sysCapCache.raw) {
+            const srt = parseRawToSrt(window.__sysCapCache.raw);
+            if (srt) {
+              SystemChannel.postMessage(JSON.stringify({ title: title, url: url, text: srt }));
+              return;
+            }
+          }
           let tracks = null;
           if (window.ytInitialPlayerResponse &&
               window.ytInitialPlayerResponse.captions &&
               window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer) {
             tracks = window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer.captionTracks;
           }
-          if (!tracks || !tracks.length) {
-            const html = document.documentElement.innerHTML;
-            const m = html.match(/"captionTracks":(\[.*?\])/);
-            if (m && m[1]) {
-              tracks = JSON.parse(m[1]);
+          if (tracks && tracks.length) {
+            const chosen = tracks.find(t => (t.languageCode || '').toLowerCase().startsWith('de')) || tracks[0];
+            let capUrl = (chosen.baseUrl || '').replace(/\\u0026/g, '&');
+            if (capUrl) {
+              const resp = await fetch(capUrl + '&fmt=json3');
+              const rawTxt = await resp.text();
+              const srt = parseRawToSrt(rawTxt);
+              if (srt) {
+                SystemChannel.postMessage(JSON.stringify({ title: title, url: url, text: srt }));
+                return;
+              }
             }
-          }
-          if (!tracks || !tracks.length) {
-            SystemChannel.postMessage(JSON.stringify({
-              error: 'افتح فيديو يحتوي على ترجمة (CC) أولاً، أو الصق النص يدوياً في المقاطع المحفوظة.'
-            }));
-            return;
-          }
-          let chosen = tracks.find(t => (t.languageCode || '').toLowerCase().startsWith('de')) || tracks[0];
-          const capUrl = (chosen.baseUrl || '').replace(/\\u0026/g, '&');
-          if (!capUrl) {
-            SystemChannel.postMessage(JSON.stringify({ error: 'تعذّر إيجاد رابط الترجمة.' }));
-            return;
-          }
-          const resp = await fetch(capUrl);
-          const xml = await resp.text();
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(xml, 'text/xml');
-          const nodes = doc.getElementsByTagName('text');
-          const lines = [];
-          for (let i = 0; i < nodes.length; i++) {
-            const t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
-            if (t) lines.push(t);
-          }
-          if (!lines.length) {
-            SystemChannel.postMessage(JSON.stringify({ error: 'ملف الترجمة فارغ.' }));
-            return;
           }
           SystemChannel.postMessage(JSON.stringify({
             title: title,
             url: url,
-            text: lines.join('\n')
+            text: '',
+            error: 'شغّل الترجمة (CC) في الفيديو لثانية ثم أعد الضغط على السحب.'
           }));
         } catch (e) {
           SystemChannel.postMessage(JSON.stringify({
-            error: 'تعذّر السحب التلقائي من هذه الصفحة. يمكنك لصق النص يدوياً.'
+            title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+            url: window.location.href,
+            text: '',
+            error: 'جارٍ تجربة السحب البديل...'
           }));
         }
       })();
     ''';
     try {
+      await ctrl.runJavaScript(_jsInterceptor);
       await ctrl.runJavaScript(js);
     } catch (_) {
       if (mounted) {
@@ -505,20 +1001,34 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _loadData() async {
     final loaded = await LocalStore.load();
-    final xp = await LocalStore.loadXp();
+    final meta = await LocalStore.loadMeta();
     final media = await LocalStore.loadMedia();
+    final shadows = await LocalStore.loadShadows();
     if (!mounted) return;
     setState(() {
       _vocab = loaded;
-      _xp = xp;
+      _xp = int.tryParse('${meta['xp'] ?? 0}') ?? 0;
+      _apiKey = (meta['api_key'] ?? '').toString();
+      final savedModel = (meta['api_model'] ?? '').toString().trim();
+      if (savedModel.isNotEmpty) _apiModel = savedModel;
       _mediaList = media;
+      _shadows = shadows;
     });
     _prepareTrainingRound();
   }
 
+  Future<void> _saveMeta() async {
+    await LocalStore.saveMeta({
+      'xp': _xp,
+      'api_key': _apiKey,
+      'api_model': _apiModel,
+    });
+  }
+
   Future<void> _saveData() async {
     final ok = await LocalStore.save(_vocab);
-    await LocalStore.saveXp(_xp);
+    await _saveMeta();
+    await LocalStore.saveShadows(_shadows);
     if (!mounted) return;
     setState(() {
       _storageOk = ok;
@@ -535,7 +1045,7 @@ class _MainShellState extends State<MainShell> {
 
   void _addXp(int delta) {
     setState(() => _xp += delta);
-    LocalStore.saveXp(_xp);
+    _saveMeta();
   }
 
   String _detectDomain(Map<String, dynamic> item) {
@@ -566,15 +1076,268 @@ class _MainShellState extends State<MainShell> {
     return cleaned;
   }
 
+  String _buildGeminiPrompt(MediaSourceItem media) {
+    final existingLemmas =
+        _vocab.take(200).map((v) => v.lemma).where((e) => e.isNotEmpty).join(', ');
+    return '''أنت محلل لغوي ألماني خبير لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
+قم بتحليل نص الترجمة الألماني الموقّت التالي بالكامل وأرجع النتيجة بصيغة JSON فقط (بدون أي نص خارج كتلة JSON).
+
+قواعد التحليل الصارمة:
+1. استخرج المفردات المهمة وأرجع كل كلمة لأصلها (lemma) واستبعد أسماء الأعلام والأصوات الترددية والحشو.
+2. للأسماء (Nomen): اكتب أداة التعريف (der/die/das) وصيغة الجمع في display_form مثال: "die Erfahrung, -en".
+3. للأفعال المنفصلة (Verb): افصل البادئة بعلامة | واذكر حرف الجر والحالة الإعرابية إن وجدت مثال: "sich vor|bereiten auf + A".
+4. فرّق بين المجال العام ("general") والطبي ("medical")، وللمصطلح الطبي أضف المقابل العامي للمريض في medical_lay.
+5. حدّد المستوى اللغوي (A1/A2/B1/B2/C1) وعدد مرات التكرار (occurrences).
+6. لكل مفردة: ضع جملة المثال من النص نفسه في example_de وترجمتها في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms لتشغيل الصوت الأصلي.
+7. استخرج أهم 5 إلى 12 جملة نموذجية للتدريب الصوتي في مصفوفة shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
+8. تجنّب تكرار الكلمات الموجودة مسبقاً في بنكي: [$existingLemmas]
+
+الصيغة المطلوبة تماماً:
+{
+  "vocabulary": [
+    {
+      "lemma": "erfahrung",
+      "display_form": "die Erfahrung, -en",
+      "type": "Nomen",
+      "domain": "general",
+      "medical_lay": "",
+      "level": "B1",
+      "translation_ar": "الخبرة / التجربة",
+      "example_de": "...",
+      "example_ar": "...",
+      "audio_start_ms": 12000,
+      "audio_end_ms": 15500,
+      "occurrences": 1
+    }
+  ],
+  "shadowing_sentences": [
+    {
+      "text_de": "...",
+      "text_ar": "...",
+      "start_ms": 12000,
+      "end_ms": 15500
+    }
+  ]
+}
+
+عنوان الفيديو: ${media.title}
+السكربت الموقّت:
+${media.srtText}''';
+  }
+
+  Future<void> _sendToGeminiBridge(MediaSourceItem media) async {
+    final prompt = _buildGeminiPrompt(media);
+    await Clipboard.setData(ClipboardData(text: prompt));
+    setState(() {
+      _activeBridgeMedia = media;
+    });
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF0A1124),
+          title: const Text(
+            '✨ تم نسخ برومبت التحليل والسكربت!',
+            style: TextStyle(color: Color(0xFF00D8FF), fontSize: 16),
+          ),
+          content: const Text(
+            '1. افتح محادثتنا في تطبيق جيميناي والصق النص المنسوخ.\n'
+            '2. بعد أن يرد جيميناي بملف JSON، اضغط نسخ على رده.\n'
+            '3. ارجع إلى تطبيق THE SYSTEM وسيظهر لك زر استيراد فوري بضغطة واحدة مع ربط الصوت تلقائياً!',
+            style: TextStyle(color: Colors.white70, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('حسناً، فهمت'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _analyzeViaGeminiApi(MediaSourceItem media) async {
+    if (_apiKey.trim().isEmpty) {
+      _openApiSettingsDialog();
+      return;
+    }
+    setState(() {
+      _apiBusy = true;
+      _activeBridgeMedia = media;
+    });
+    HttpClient? client;
+    try {
+      client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 25);
+      final uri = Uri.parse(
+        '[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
+      );
+      final req = await client.postUrl(uri);
+      req.headers.contentType = ContentType.json;
+      final body = jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': _buildGeminiPrompt(media)},
+            ],
+          },
+        ],
+        'generationConfig': {
+          'responseMimeType': 'application/json',
+        },
+      });
+      req.add(utf8.encode(body));
+      final resp = await req.close().timeout(const Duration(seconds: 60));
+      final respBody = await resp.transform(utf8.decoder).join();
+      if (resp.statusCode != 200) {
+        throw Exception('HTTP ${resp.statusCode}');
+      }
+      final parsed = jsonDecode(respBody);
+      final candidates = parsed['candidates'];
+      if (candidates is! List || candidates.isEmpty) {
+        throw Exception('Empty response');
+      }
+      final parts = candidates[0]['content']['parts'];
+      final textOut = (parts is List && parts.isNotEmpty)
+          ? (parts[0]['text'] ?? '').toString()
+          : '';
+      if (textOut.trim().isEmpty) throw Exception('No JSON returned');
+      final summary = _analyzeOrImport(
+        textOut,
+        commit: true,
+        linkedAudioPath: media.audioPath,
+        linkedMediaTitle: media.title,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('🤖 $summary')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '⚠️ فشل التحليل التلقائي ($e). تأكد من المفتاح أو استخدم الجسر السريع لمحادثة جيميناي.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      client?.close(force: true);
+      if (mounted) {
+        setState(() => _apiBusy = false);
+      }
+    }
+  }
+
+  void _openApiSettingsDialog() {
+    final keyCtrl = TextEditingController(text: _apiKey);
+    final modelCtrl = TextEditingController(text: _apiModel);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: const Color(0xFF0A1124),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '⚙️ إعدادات الجسر التلقائي (Gemini API)',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF00D8FF),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'يُحفظ المفتاح محلياً على جهازك فقط. يمكنك تركه فارغاً واستخدام الجسر السريع مع محادثة جيميناي مجاناً.',
+                    style: TextStyle(fontSize: 12, color: Colors.white60),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: keyCtrl,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'Gemini API Key (من Google AI Studio)',
+                      filled: true,
+                      fillColor: Color(0xFF030712),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: modelCtrl,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(
+                      labelText: 'اسم النموذج (مثال: gemini-2.5-flash)',
+                      filled: true,
+                      fillColor: Color(0xFF030712),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00D8FF),
+                      foregroundColor: Colors.black,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _apiKey = keyCtrl.text.trim();
+                        _apiModel = modelCtrl.text.trim().isEmpty
+                            ? 'gemini-2.5-flash'
+                            : modelCtrl.text.trim();
+                      });
+                      _saveMeta();
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('✅ تم حفظ إعدادات API')),
+                      );
+                    },
+                    child: const Text(
+                      '💾 حفظ الإعدادات',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportJson() async {
     final payload = jsonEncode({
       'vocabulary': _vocab.map((e) => e.toJson()).toList(),
+      'shadowing_sentences': _shadows.map((e) => e.toJson()).toList(),
     });
     await Clipboard.setData(ClipboardData(text: payload));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('✅ تم نسخ ${_vocab.length} كلمة بصيغة JSON'),
+        content: Text(
+          '✅ تم نسخ ${_vocab.length} كلمة و ${_shadows.length} جملة بصيغة JSON',
+        ),
       ),
     );
   }
@@ -584,6 +1347,9 @@ class _MainShellState extends State<MainShell> {
     VocabItem? editTarget,
     String? prefillWord,
     String? prefillExample,
+    String? prefillAudioPath,
+    int prefillStartMs = 0,
+    int prefillEndMs = 0,
   }) {
     final isEdit = editTarget != null;
     final isPrefill = prefillWord != null && prefillWord.isNotEmpty;
@@ -709,7 +1475,7 @@ class _MainShellState extends State<MainShell> {
                           fontFamily: 'monospace',
                         ),
                         decoration: InputDecoration(
-                          hintText: '{ "vocabulary": [ ... ] }',
+                          hintText: '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
                           filled: true,
                           fillColor: const Color(0xFF030712),
                           border: OutlineInputBorder(
@@ -771,6 +1537,10 @@ class _MainShellState extends State<MainShell> {
                                   ctrl.text,
                                   commit: true,
                                   replaceExisting: replaceAll,
+                                  linkedAudioPath:
+                                      _activeBridgeMedia?.audioPath ?? '',
+                                  linkedMediaTitle:
+                                      _activeBridgeMedia?.title ?? '',
                                 );
                                 Navigator.pop(ctx);
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -885,6 +1655,17 @@ class _MainShellState extends State<MainShell> {
                           fillColor: Color(0xFF030712),
                         ),
                       ),
+                      if ((prefillAudioPath ?? '').isNotEmpty &&
+                          prefillEndMs > prefillStartMs) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          '🔊 سيتم ربط الصوت الأصلي لهذه الجملة تلقائياً مع الكلمة.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.tealAccent,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
@@ -921,6 +1702,9 @@ class _MainShellState extends State<MainShell> {
                               translationAr: arCtrl.text.trim(),
                               exampleDe: exDeCtrl.text.trim(),
                               exampleAr: exArCtrl.text.trim(),
+                              audioPath: prefillAudioPath ?? '',
+                              audioStartMs: prefillStartMs,
+                              audioEndMs: prefillEndMs,
                             );
                             setState(() {
                               _vocab.insert(0, item);
@@ -950,25 +1734,36 @@ class _MainShellState extends State<MainShell> {
     String raw, {
     required bool commit,
     bool replaceExisting = false,
+    String linkedAudioPath = '',
+    String linkedMediaTitle = '',
   }) {
     try {
       final cleaned = _extractJsonPayload(raw);
       if (cleaned.isEmpty) return '❌ الحقل فارغ، الصق JSON أولاً';
       final decoded = jsonDecode(cleaned);
       final List items;
+      final List shadowItems;
       if (decoded is List) {
         items = decoded;
-      } else if (decoded is Map && decoded['vocabulary'] is List) {
-        items = decoded['vocabulary'] as List;
+        shadowItems = [];
+      } else if (decoded is Map) {
+        items = decoded['vocabulary'] is List
+            ? decoded['vocabulary'] as List
+            : [];
+        shadowItems = decoded['shadowing_sentences'] is List
+            ? decoded['shadowing_sentences'] as List
+            : [];
       } else {
         items = [];
+        shadowItems = [];
       }
+
       final VocabList baseList = replaceExisting ? [] : _vocab;
       final existingMap = {for (var v in baseList) v.lemma: v};
 
-      int newGen = 0, newMed = 0, exist = 0;
-      final Map<String, int> typeCounts = {};
+      int newGen = 0, newMed = 0, exist = 0, newShadows = 0;
       final VocabList toAdd = [];
+      final ShadowList shadowsToAdd = [];
 
       for (final it in items) {
         if (it is! Map) continue;
@@ -981,21 +1776,60 @@ class _MainShellState extends State<MainShell> {
         final existingItem = existingMap[lm];
         if (existingItem != null) {
           exist++;
-          if (commit) existingItem.occurrences++;
+          if (commit) {
+            existingItem.occurrences++;
+            if (!existingItem.hasAudio &&
+                linkedAudioPath.isNotEmpty &&
+                (int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0) > 0) {
+              existingItem.audioPath = linkedAudioPath;
+              existingItem.audioStartMs =
+                  int.tryParse('${mapIt['audio_start_ms'] ?? 0}') ?? 0;
+              existingItem.audioEndMs =
+                  int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0;
+            }
+          }
         } else {
           final dom = _detectDomain(mapIt);
-          final tp = (mapIt['type'] ?? 'Nomen').toString();
           if (dom == 'medical') {
             newMed++;
           } else {
             newGen++;
-            typeCounts[tp] = (typeCounts[tp] ?? 0) + 1;
           }
           if (commit) {
+            if ((mapIt['audio_path'] ?? '').toString().isEmpty &&
+                linkedAudioPath.isNotEmpty) {
+              mapIt['audio_path'] = linkedAudioPath;
+            }
             final entry = VocabItem.fromJson(mapIt..['domain'] = dom);
             toAdd.add(entry);
             existingMap[lm] = entry;
           }
+        }
+      }
+
+      final existingShadowTexts =
+          _shadows.map((s) => s.textDe.toLowerCase()).toSet();
+      for (final sh in shadowItems) {
+        if (sh is! Map) continue;
+        final mapSh = Map<String, dynamic>.from(sh);
+        final txt = (mapSh['text_de'] ?? mapSh['sentence_de'] ?? '')
+            .toString()
+            .trim();
+        if (txt.isEmpty || existingShadowTexts.contains(txt.toLowerCase())) {
+          continue;
+        }
+        newShadows++;
+        if (commit) {
+          if ((mapSh['audio_path'] ?? '').toString().isEmpty &&
+              linkedAudioPath.isNotEmpty) {
+            mapSh['audio_path'] = linkedAudioPath;
+          }
+          if ((mapSh['media_title'] ?? '').toString().isEmpty &&
+              linkedMediaTitle.isNotEmpty) {
+            mapSh['media_title'] = linkedMediaTitle;
+          }
+          shadowsToAdd.add(ShadowSentenceItem.fromJson(mapSh));
+          existingShadowTexts.add(txt.toLowerCase());
         }
       }
 
@@ -1006,13 +1840,14 @@ class _MainShellState extends State<MainShell> {
           } else {
             _vocab.insertAll(0, toAdd);
           }
+          _shadows.insertAll(0, shadowsToAdd);
+          _detectedClipJson = null;
+          _lastDismissedClip = cleaned;
         });
         _saveData();
         _prepareTrainingRound();
       }
-      final breakdown =
-          typeCounts.entries.map((e) => '${e.key}: +${e.value}').join(' • ');
-      return 'جديد عام: +$newGen | طبي: +$newMed | مكرر: $exist${breakdown.isNotEmpty ? '\n$breakdown' : ''}';
+      return 'عام: +$newGen | طبي: +$newMed | جمل صوتية: +$newShadows | مكرر: $exist';
     } catch (_) {
       return '❌ خطأ في صيغة JSON — تأكد من الأقواس { }';
     }
@@ -1144,6 +1979,61 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  int _parseSrtTimestampToMs(String ts) {
+    final clean = ts.trim().replaceAll('.', ',');
+    final m = RegExp(r'(?:(\d+):)?(\d+):(\d+)[,.](\d+)').firstMatch(clean);
+    if (m == null) return 0;
+    final h = int.tryParse(m.group(1) ?? '0') ?? 0;
+    final minVal = int.tryParse(m.group(2) ?? '0') ?? 0;
+    final sec = int.tryParse(m.group(3) ?? '0') ?? 0;
+    final msRaw = (m.group(4) ?? '0').padRight(3, '0').substring(0, 3);
+    final ms = int.tryParse(msRaw) ?? 0;
+    return ((h * 3600) + (minVal * 60) + sec) * 1000 + ms;
+  }
+
+  List<TimedCue> _parseTimedCues(String raw) {
+    final lines = raw.split('\n');
+    final List<TimedCue> cues = [];
+    int i = 0;
+    int idx = 1;
+    while (i < lines.length) {
+      final line = lines[i].trim();
+      if (line.contains('-->')) {
+        final parts = line.split('-->');
+        final st = _parseSrtTimestampToMs(parts[0]);
+        final en = parts.length > 1
+            ? _parseSrtTimestampToMs(parts[1].split(' ').first)
+            : st + 2500;
+        i++;
+        final buf = StringBuffer();
+        while (i < lines.length && lines[i].trim().isNotEmpty) {
+          final t = lines[i].trim();
+          if (t.contains('-->')) break;
+          if (buf.isNotEmpty) buf.write(' ');
+          buf.write(t);
+          i++;
+        }
+        final txt = buf.toString().trim();
+        if (txt.isNotEmpty) {
+          cues.add(TimedCue(index: idx++, startMs: st, endMs: en, text: txt));
+        }
+      } else {
+        i++;
+      }
+    }
+    if (cues.isNotEmpty) return cues;
+    for (final l in lines) {
+      final t = l.trim();
+      if (t.isEmpty ||
+          t.toUpperCase() == 'WEBVTT' ||
+          RegExp(r'^\d+$').hasMatch(t)) {
+        continue;
+      }
+      cues.add(TimedCue(index: idx++, startMs: 0, endMs: 0, text: t));
+    }
+    return cues;
+  }
+
   void _openMediaDialog() {
     final titleCtrl = TextEditingController();
     final urlCtrl = TextEditingController();
@@ -1173,7 +2063,7 @@ class _MainShellState extends State<MainShell> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    '▶️ إضافة مقطع / نص SRT يدوياً',
+                    '▶️ إضافة درس / ملف SRT يدوياً',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -1194,7 +2084,7 @@ class _MainShellState extends State<MainShell> {
                     controller: urlCtrl,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
-                      labelText: 'رابط يوتيوب (اختياري)',
+                      labelText: 'رابط يوتيوب (اختياري لتحميل الصوت)',
                       filled: true,
                       fillColor: Color(0xFF030712),
                     ),
@@ -1205,7 +2095,7 @@ class _MainShellState extends State<MainShell> {
                     maxLines: 6,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
-                      labelText: 'نص الترجمة الألمانية (SRT أو VTT أو نص عادي)',
+                      labelText: 'نص الترجمة الموقّت (SRT أو VTT أو نص عادي)',
                       filled: true,
                       fillColor: Color(0xFF030712),
                     ),
@@ -1220,18 +2110,21 @@ class _MainShellState extends State<MainShell> {
                       final item = MediaSourceItem(
                         id: DateTime.now().microsecondsSinceEpoch.toString(),
                         title: titleCtrl.text.trim().isEmpty
-                            ? 'مقطع ألماني'
+                            ? 'درس ألماني'
                             : titleCtrl.text.trim(),
                         url: urlCtrl.text.trim(),
                         srtText: srtCtrl.text.trim(),
                         createdAtMs: DateTime.now().millisecondsSinceEpoch,
                       );
-                      setState(() => _mediaList.insert(0, item));
+                      setState(() {
+                        _mediaList.insert(0, item);
+                        _mediaSubTab = 1;
+                      });
                       LocalStore.saveMedia(_mediaList);
                       Navigator.pop(ctx);
                     },
                     child: const Text(
-                      '✅ حفظ المقطع',
+                      '✅ حفظ الدرس',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -1244,20 +2137,40 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  List<String> _parseSentences(String raw) {
-    return raw
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) =>
-            l.isNotEmpty &&
-            l.toUpperCase() != 'WEBVTT' &&
-            !RegExp(r'^\d+$').hasMatch(l) &&
-            !l.contains('-->'))
-        .toList();
+  void _saveCueAsShadow(MediaSourceItem media, TimedCue cue) {
+    final exists = _shadows.any(
+      (s) => s.textDe.toLowerCase() == cue.text.toLowerCase(),
+    );
+    if (exists) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ℹ️ هذه الجملة محفوظة مسبقاً في مكتبة الجمل.'),
+        ),
+      );
+      return;
+    }
+    final item = ShadowSentenceItem(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      textDe: cue.text,
+      mediaTitle: media.title,
+      audioPath: media.audioPath,
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+      createdAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    setState(() {
+      _shadows.insert(0, item);
+    });
+    LocalStore.saveShadows(_shadows);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('⭐ تم حفظ الجملة مع الصوت الأصلي في مكتبة «الجمل»!'),
+      ),
+    );
   }
 
   void _openShadowingReader(MediaSourceItem media) {
-    final sentences = _parseSentences(media.srtText);
+    final cues = _parseTimedCues(media.srtText);
     int activeIdx = 0;
 
     showModalBottomSheet(
@@ -1269,226 +2182,454 @@ class _MainShellState extends State<MainShell> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.85,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '🎧 Shadowing & X-Ray • ${media.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF00D8FF),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, color: Colors.white70),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const Text(
-                      'اضغط على أي كلمة ألمانية لإضافتها فوراً إلى البنك مع الجملة كمثال:',
-                      style: TextStyle(fontSize: 12, color: Colors.white60),
-                    ),
-                    const SizedBox(height: 10),
-                    if (sentences.isEmpty)
-                      const Expanded(
-                        child: Center(
-                          child: Text(
-                            'لا يوجد نص ترجمة في هذا المقطع.',
-                            style: TextStyle(color: Colors.white54),
-                          ),
-                        ),
-                      )
-                    else ...[
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0A1124),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color.fromRGBO(0, 216, 255, 0.45),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'جملة ${activeIdx + 1} / ${sentences.length}',
+        builder: (ctx, setModalState) {
+          final currentCue = cues.isNotEmpty ? cues[activeIdx] : null;
+          final canPlay = currentCue != null &&
+              currentCue.hasTiming &&
+              media.hasAudioFile;
+          return SafeArea(
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.88,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '🎧 Shadowing • ${media.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.amberAccent,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF00D8FF),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: sentences[activeIdx]
-                                    .split(RegExp(r'\s+'))
-                                    .map((rawWord) {
-                                  final cleanWord = rawWord.replaceAll(
-                                    RegExp(
-                                      r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _playbackRate =
+                                    _playbackRate == 1.0 ? 0.75 : 1.0;
+                              });
+                              setModalState(() {});
+                            },
+                            child: Text(
+                              _playbackRate == 1.0 ? '⚡ 1.0x' : '🐢 0.75x',
+                              style: const TextStyle(color: Colors.amberAccent),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, color: Colors.white70),
+                            onPressed: () {
+                              _stopAudio();
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                        ],
+                      ),
+                      const Text(
+                        'اضغط على أي كلمة لإضافتها للبنك مع صوت الجملة، أو اضغط «حفظ الجملة»:',
+                        style: TextStyle(fontSize: 12, color: Colors.white60),
+                      ),
+                      const SizedBox(height: 10),
+                      if (currentCue == null)
+                        const Expanded(
+                          child: Center(
+                            child: Text(
+                              'لا يوجد نص ترجمة في هذا الدرس.',
+                              style: TextStyle(color: Colors.white54),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0A1124),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color.fromRGBO(0, 216, 255, 0.45),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'جملة ${activeIdx + 1} / ${cues.length}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.amberAccent,
                                     ),
-                                    '',
-                                  );
-                                  final exists = cleanWord.isNotEmpty &&
-                                      _vocab.any((v) =>
-                                          v.lemma == cleanWord.toLowerCase() ||
-                                          v.displayForm
-                                              .toLowerCase()
-                                              .endsWith(
-                                                ' ${cleanWord.toLowerCase()}',
-                                              ));
-                                  return InkWell(
-                                    onTap: cleanWord.length < 2
-                                        ? null
-                                        : () {
-                                            Navigator.pop(ctx);
-                                            _openImportDialog(
-                                              prefillWord: cleanWord,
-                                              prefillExample:
-                                                  sentences[activeIdx],
-                                            );
-                                          },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
+                                  ),
+                                  if (currentCue.hasTiming)
+                                    Text(
+                                      '${_formatSrtTime(currentCue.startMs).substring(0, 8)} ➔ ${_formatSrtTime(currentCue.endMs).substring(0, 8)}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.tealAccent,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: exists
-                                            ? const Color.fromRGBO(
-                                                100, 255, 218, 0.2)
-                                            : const Color(0xFF1E293B),
-                                        borderRadius: BorderRadius.circular(8),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: currentCue.text
+                                      .split(RegExp(r'\s+'))
+                                      .map((rawWord) {
+                                    final cleanWord = rawWord.replaceAll(
+                                      RegExp(
+                                        r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
                                       ),
-                                      child: Text(
-                                        rawWord,
-                                        style: TextStyle(
-                                          fontSize: 15,
+                                      '',
+                                    );
+                                    final exists = cleanWord.isNotEmpty &&
+                                        _vocab.any((v) =>
+                                            v.lemma ==
+                                                cleanWord.toLowerCase() ||
+                                            v.displayForm
+                                                .toLowerCase()
+                                                .endsWith(
+                                                  ' ${cleanWord.toLowerCase()}',
+                                                ));
+                                    return InkWell(
+                                      onTap: cleanWord.length < 2
+                                          ? null
+                                          : () {
+                                              Navigator.pop(ctx);
+                                              _openImportDialog(
+                                                prefillWord: cleanWord,
+                                                prefillExample: currentCue.text,
+                                                prefillAudioPath:
+                                                    media.audioPath,
+                                                prefillStartMs:
+                                                    currentCue.startMs,
+                                                prefillEndMs: currentCue.endMs,
+                                              );
+                                            },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: exists
-                                              ? Colors.tealAccent
-                                              : Colors.white,
+                                              ? const Color.fromRGBO(
+                                                  100, 255, 218, 0.2)
+                                              : const Color(0xFF1E293B),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          rawWord,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            color: exists
+                                                ? Colors.tealAccent
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: canPlay
+                                            ? Colors.tealAccent
+                                            : const Color(0xFF1E293B),
+                                        foregroundColor: canPlay
+                                            ? Colors.black
+                                            : Colors.white38,
+                                      ),
+                                      onPressed: canPlay
+                                          ? () {
+                                              _playAudioSegment(
+                                                keyId:
+                                                    'cue_${media.id}_$activeIdx',
+                                                path: media.audioPath,
+                                                startMs: currentCue.startMs,
+                                                endMs: currentCue.endMs,
+                                              );
+                                              setModalState(() {});
+                                            }
+                                          : null,
+                                      icon: const Icon(Icons.volume_up, size: 18),
+                                      label: const Text(
+                                        'صوت أصلي',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
                                         ),
                                       ),
                                     ),
-                                  );
-                                }).toList(),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () =>
+                                          _saveCueAsShadow(media, currentCue),
+                                      icon: const Icon(
+                                        Icons.bookmark_add,
+                                        size: 18,
+                                        color: Colors.amberAccent,
+                                      ),
+                                      label: const Text(
+                                        'حفظ الجملة',
+                                        style: TextStyle(
+                                          color: Colors.amberAccent,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                OutlinedButton(
-                                  onPressed: activeIdx > 0
-                                      ? () => setModalState(() => activeIdx--)
-                                      : null,
-                                  child: const Text('السابق'),
-                                ),
-                                OutlinedButton(
-                                  onPressed: activeIdx < sentences.length - 1
-                                      ? () => setModalState(() => activeIdx++)
-                                      : null,
-                                  child: const Text('التالي'),
-                                ),
-                              ],
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: activeIdx > 0
+                                        ? () =>
+                                            setModalState(() => activeIdx--)
+                                        : null,
+                                    child: const Text('السابق'),
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: activeIdx < cues.length - 1
+                                        ? () =>
+                                            setModalState(() => activeIdx++)
+                                        : null,
+                                    child: const Text('التالي'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Expanded(
-                        child: ListView.builder(
-                          itemCount: sentences.length,
-                          itemBuilder: (_, idx) {
-                            final isCurrent = idx == activeIdx;
-                            return ListTile(
-                              dense: true,
-                              tileColor: isCurrent
-                                  ? const Color.fromRGBO(0, 216, 255, 0.12)
-                                  : null,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              title: Text(
-                                sentences[idx],
-                                textDirection: TextDirection.ltr,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: isCurrent
-                                      ? const Color(0xFF00D8FF)
-                                      : Colors.white70,
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: cues.length,
+                            itemBuilder: (_, idx) {
+                              final isCurrent = idx == activeIdx;
+                              return ListTile(
+                                dense: true,
+                                tileColor: isCurrent
+                                    ? const Color.fromRGBO(0, 216, 255, 0.12)
+                                    : null,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                              ),
-                              onTap: () =>
-                                  setModalState(() => activeIdx = idx),
-                            );
-                          },
+                                title: Text(
+                                  cues[idx].text,
+                                  textDirection: TextDirection.ltr,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: isCurrent
+                                        ? const Color(0xFF00D8FF)
+                                        : Colors.white70,
+                                  ),
+                                ),
+                                onTap: () =>
+                                    setModalState(() => activeIdx = idx),
+                              );
+                            },
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 
-  void _extractJsonFromSrt(MediaSourceItem media) {
-    final cleanedLines = _parseSentences(media.srtText).join(' ');
-    final wordRx = RegExp(r'[A-Za-zÄÖÜäöüß]{4,}');
-    final Set<String> seen = {};
-    final List entries = [];
-
-    for (final m in wordRx.allMatches(cleanedLines)) {
-      final w = m.group(0);
-      if (w == null) continue;
-      final low = w.toLowerCase();
-      if (seen.contains(low)) continue;
-      seen.add(low);
-      final isNoun = RegExp(r'^[A-ZÄÖÜ]').hasMatch(w);
-      entries.add({
-        'lemma': low,
-        'display_form': w,
-        'type': isNoun ? 'Nomen' : 'Wort',
-        'level': 'B1',
-        'translation_ar': '',
-        'example_de': '',
-        'example_ar': '',
-      });
-      if (entries.length >= 25) break;
-    }
-
-    final jsonOut = const JsonEncoder.withIndent('  ')
-        .convert({'vocabulary': entries});
-    Clipboard.setData(ClipboardData(text: jsonOut));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '📋 تم استخراج ${entries.length} كلمة ونسخها بصيغة JSON — افتح + ثم لصق',
+  Widget _buildSavedShadowsList() {
+    if (_shadows.isEmpty) {
+      return const Center(
+        child: Text(
+          '🎧 لا توجد جمل صوتية محفوظة بعد\nافتح أي درس واضغط «حفظ الجملة» أو استورد من جيميناي',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white54),
         ),
-      ),
+      );
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'المكتبة الصوتية (${_shadows.length} جملة)',
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _playbackRate = _playbackRate == 1.0 ? 0.75 : 1.0;
+                  });
+                },
+                icon:
+                    const Icon(Icons.speed, size: 16, color: Colors.amberAccent),
+                label: Text(
+                  _playbackRate == 1.0 ? 'السرعة: 1.0x' : 'السرعة: 0.75x',
+                  style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: _shadows.length,
+            itemBuilder: (_, i) {
+              final s = _shadows[i];
+              final isPlaying = _playingKey == 'sh_${s.id}';
+              return Card(
+                color: const Color(0xFF0A1124),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(
+                    color: Color.fromRGBO(100, 255, 218, 0.3),
+                  ),
+                ),
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (s.mediaTitle.isNotEmpty)
+                        Text(
+                          '🎬 ${s.mediaTitle}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white54,
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.textDe,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (s.textAr.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          s.textAr,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.amberAccent,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: s.hasAudio
+                                  ? (isPlaying
+                                      ? Colors.redAccent
+                                      : Colors.tealAccent)
+                                  : const Color(0xFF1E293B),
+                              foregroundColor:
+                                  s.hasAudio ? Colors.black : Colors.white38,
+                            ),
+                            onPressed: s.hasAudio
+                                ? () => _playAudioSegment(
+                                      keyId: 'sh_${s.id}',
+                                      path: s.audioPath,
+                                      startMs: s.startMs,
+                                      endMs: s.endMs,
+                                    )
+                                : null,
+                            icon: Icon(
+                              isPlaying ? Icons.stop : Icons.volume_up,
+                              size: 18,
+                            ),
+                            label: Text(
+                              isPlaying
+                                  ? 'إيقاف'
+                                  : (s.hasAudio ? 'استماع أصلي' : 'بلا صوت'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                s.reps++;
+                                s.nextReviewMs = DateTime.now()
+                                    .add(Duration(days: max(1, s.reps * 2)))
+                                    .millisecondsSinceEpoch;
+                              });
+                              _addXp(5);
+                              LocalStore.saveShadows(_shadows);
+                            },
+                            child: Text(
+                              '✅ أتقنتها (${s.reps})',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: Colors.redAccent,
+                            ),
+                            onPressed: () {
+                              setState(() => _shadows.remove(s));
+                              LocalStore.saveShadows(_shadows);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -1501,12 +2642,12 @@ class _MainShellState extends State<MainShell> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
           child: Row(
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('▶️ متصفح يوتيوب'),
+                  label: const Text('▶️ يوتيوب', style: TextStyle(fontSize: 11)),
                   selected: _mediaSubTab == 0,
                   onSelected: (_) {
                     setState(() {
@@ -1516,15 +2657,29 @@ class _MainShellState extends State<MainShell> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               Expanded(
                 child: ChoiceChip(
-                  label: Text('📚 المحفوظة (${_mediaList.length})'),
+                  label: Text(
+                    '📚 الدروس (${_mediaList.length})',
+                    style: const TextStyle(fontSize: 11),
+                  ),
                   selected: _mediaSubTab == 1,
                   onSelected: (_) => setState(() => _mediaSubTab = 1),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              Expanded(
+                child: ChoiceChip(
+                  label: Text(
+                    '🎧 الجمل (${_shadows.length})',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  selected: _mediaSubTab == 2,
+                  onSelected: (_) => setState(() => _mediaSubTab = 2),
+                ),
+              ),
+              const SizedBox(width: 4),
               FloatingActionButton.small(
                 backgroundColor: const Color(0xFF00D8FF),
                 foregroundColor: Colors.black,
@@ -1569,8 +2724,8 @@ class _MainShellState extends State<MainShell> {
                     icon: const Icon(Icons.subtitles, size: 18),
                     label: Text(
                       _webExtracting
-                          ? 'جارٍ السحب...'
-                          : '⚡ سحب النص لـ Shadowing',
+                          ? 'جارٍ سحب السكربت...'
+                          : '⚡ سحب السكربت بالتوقيت',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
@@ -1606,12 +2761,14 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ),
           ),
-        ] else
+        ] else if (_mediaSubTab == 2)
+          Expanded(child: _buildSavedShadowsList())
+        else
           Expanded(
             child: _mediaList.isEmpty
                 ? const Center(
                     child: Text(
-                      '▶️ لا توجد مقاطع محفوظة بعد\nتصفّح يوتيوب واضغط سحب النص، أو اضغط + للصق SRT يدوياً',
+                      '📚 لا توجد دروس محفوظة بعد\nشغّل فيديو في تبويب يوتيوب واضغط سحب السكربت، أو اضغط + للصق SRT يدوياً',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white54),
                     ),
@@ -1621,125 +2778,170 @@ class _MainShellState extends State<MainShell> {
                     itemCount: _mediaList.length,
                     itemBuilder: (_, i) {
                       final m = _mediaList[i];
+                      final isDownloading = _downloadingMediaId == m.id;
+                      final hasAudio = m.hasAudioFile;
                       return Card(
                         color: const Color(0xFF0A1124),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(
-                            color: Color.fromRGBO(0, 216, 255, 0.25),
+                          side: BorderSide(
+                            color: hasAudio
+                                ? const Color.fromRGBO(100, 255, 218, 0.4)
+                                : const Color.fromRGBO(0, 216, 255, 0.25),
                           ),
                         ),
-                        margin: const EdgeInsets.only(bottom: 10),
+                        margin: const EdgeInsets.only(bottom: 12),
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
-                                m.title,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      m.title,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: hasAudio
+                                          ? const Color.fromRGBO(
+                                              100, 255, 218, 0.2)
+                                          : const Color(0xFF1E293B),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      hasAudio ? '🔊 صوت أوفلاين' : '🔇 بلا صوت',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: hasAudio
+                                            ? Colors.tealAccent
+                                            : Colors.white54,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              if (m.url.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        m.url,
-                                        textDirection: TextDirection.ltr,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: isDownloading
+                                          ? null
+                                          : () => _downloadYoutubeAudio(m),
+                                      icon: const Icon(Icons.download, size: 16),
+                                      label: Text(
+                                        isDownloading
+                                            ? 'جارٍ التحميل...'
+                                            : 'تحميل الصوت',
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _attachLocalAudio(m),
+                                      icon: const Icon(Icons.folder_open, size: 16),
+                                      label: const Text(
+                                        'إرفاق من الهاتف',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF8B5CF6),
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () => _sendToGeminiBridge(m),
+                                      icon: const Icon(
+                                        Icons.auto_awesome,
+                                        size: 16,
+                                      ),
+                                      label: const Text(
+                                        'إرسال لجيميناي',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF00D8FF),
+                                        foregroundColor: Colors.black,
+                                      ),
+                                      onPressed: _apiBusy
+                                          ? null
+                                          : () => _analyzeViaGeminiApi(m),
+                                      icon: const Icon(Icons.bolt, size: 16),
+                                      label: Text(
+                                        _apiBusy ? 'يحلل...' : 'تحليل API',
                                         style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.tealAccent,
+                                        foregroundColor: Colors.black,
+                                      ),
+                                      onPressed: () => _openShadowingReader(m),
+                                      icon:
+                                          const Icon(Icons.headphones, size: 16),
+                                      label: const Text(
+                                        'قارئ Shadowing وحفظ الجمل',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
                                           fontSize: 12,
-                                          color: Color(0xFF00D8FF),
                                         ),
                                       ),
                                     ),
-                                    TextButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          _mediaSubTab = 0;
-                                          _ensureWebViewInit(initialUrl: m.url);
-                                          _webCtrl
-                                              ?.loadRequest(Uri.parse(m.url));
-                                        });
-                                      },
-                                      child: const Text('تشغيل'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              if (m.srtText.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF030712),
-                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: Text(
-                                    m.srtText,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    textDirection: TextDirection.ltr,
-                                    textAlign: TextAlign.left,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white70,
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                      color: Colors.redAccent,
                                     ),
+                                    onPressed: () {
+                                      setState(() => _mediaList.remove(m));
+                                      LocalStore.saveMedia(_mediaList);
+                                    },
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              const Color(0xFF00D8FF),
-                                          foregroundColor: Colors.black,
-                                        ),
-                                        onPressed: () =>
-                                            _openShadowingReader(m),
-                                        child: const Text(
-                                          '🎧 قارئ Shadowing',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        onPressed: () => _extractJsonFromSrt(m),
-                                        child: const Text(
-                                          '⚡ استخراج JSON',
-                                          style: TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 18,
-                                    color: Colors.redAccent,
-                                  ),
-                                  onPressed: () {
-                                    setState(() => _mediaList.remove(m));
-                                    LocalStore.saveMedia(_mediaList);
-                                  },
-                                ),
+                                ],
                               ),
                             ],
                           ),
@@ -2215,6 +3417,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildSrsCard(VocabItem item) {
+    final isPlaying = _playingKey == 'srs_${item.id}';
     return Column(
       children: [
         Expanded(
@@ -2281,6 +3484,36 @@ class _MainShellState extends State<MainShell> {
                         style: const TextStyle(
                           fontSize: 13,
                           color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                    if (item.hasAudio) ...[
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isPlaying
+                              ? Colors.redAccent
+                              : Colors.tealAccent,
+                          foregroundColor: Colors.black,
+                        ),
+                        onPressed: () => _playAudioSegment(
+                          keyId: 'srs_${item.id}',
+                          path: item.audioPath,
+                          startMs: item.audioStartMs,
+                          endMs: item.audioEndMs,
+                        ),
+                        icon: Icon(
+                          isPlaying ? Icons.stop : Icons.volume_up,
+                          size: 18,
+                        ),
+                        label: Text(
+                          isPlaying
+                              ? 'إيقاف الصوت'
+                              : '🔊 سماع المثال بالصوت الأصلي',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ],
@@ -2708,6 +3941,7 @@ class _MainShellState extends State<MainShell> {
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
                     final v = filtered[i];
+                    final isPlaying = _playingKey == 'voc_${v.id}';
                     return Card(
                       color: const Color(0xFF0A1124),
                       shape: RoundedRectangleBorder(
@@ -2812,14 +4046,39 @@ class _MainShellState extends State<MainShell> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      v.exampleDe,
-                                      textDirection: TextDirection.ltr,
-                                      textAlign: TextAlign.left,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.white70,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            v.exampleDe,
+                                            textDirection: TextDirection.ltr,
+                                            textAlign: TextAlign.left,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.white70,
+                                            ),
+                                          ),
+                                        ),
+                                        if (v.hasAudio)
+                                          IconButton(
+                                            tooltip: 'سماع المثال بالصوت الأصلي',
+                                            icon: Icon(
+                                              isPlaying
+                                                  ? Icons.stop_circle
+                                                  : Icons.volume_up,
+                                              color: isPlaying
+                                                  ? Colors.redAccent
+                                                  : Colors.tealAccent,
+                                              size: 22,
+                                            ),
+                                            onPressed: () => _playAudioSegment(
+                                              keyId: 'voc_${v.id}',
+                                              path: v.audioPath,
+                                              startMs: v.audioStartMs,
+                                              endMs: v.audioEndMs,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                     if (v.exampleAr.isNotEmpty) ...[
                                       const SizedBox(height: 4),
@@ -2899,7 +4158,7 @@ class _MainShellState extends State<MainShell> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF050B1A),
         title: Text(
-          _storageOk ? 'THE SYSTEM • v5' : 'THE SYSTEM • وضع الذاكرة',
+          _storageOk ? 'THE SYSTEM • v6' : 'THE SYSTEM • وضع الذاكرة',
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -2908,13 +4167,83 @@ class _MainShellState extends State<MainShell> {
         ),
         actions: [
           IconButton(
+            tooltip: 'إعدادات Gemini API',
+            icon: Icon(
+              Icons.settings,
+              color: _apiKey.isNotEmpty ? Colors.tealAccent : Colors.white70,
+            ),
+            onPressed: _openApiSettingsDialog,
+          ),
+          IconButton(
             tooltip: 'نسخ نسخة احتياطية JSON',
             icon: const Icon(Icons.copy_all, color: Color(0xFF00D8FF)),
             onPressed: _exportJson,
           ),
         ],
       ),
-      body: pages[_tabIndex],
+      body: Column(
+        children: [
+          if (_detectedClipJson != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: const Color(0xFF1E1B4B),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '✨ تم اكتشاف ملف JSON جاهز في الحافظة!',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.amberAccent,
+                      ),
+                    ),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.tealAccent,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    onPressed: () {
+                      final raw = _detectedClipJson!;
+                      final res = _analyzeOrImport(
+                        raw,
+                        commit: true,
+                        linkedAudioPath: _activeBridgeMedia?.audioPath ?? '',
+                        linkedMediaTitle: _activeBridgeMedia?.title ?? '',
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('⚡ $res')),
+                      );
+                    },
+                    child: const Text(
+                      'استيراد الكل',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18, color: Colors.white60),
+                    onPressed: () {
+                      setState(() {
+                        _lastDismissedClip = _detectedClipJson ?? '';
+                        _detectedClipJson = null;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+          Expanded(child: pages[_tabIndex]),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tabIndex,
         onTap: (i) {
