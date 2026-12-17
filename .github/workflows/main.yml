@@ -28,11 +28,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create project and copy main.dart
+      - name: Create project and add packages
         run: |
-          flutter create --org com.ahmedonesy --project-name the_system_v4 build_app
-          cp lib/main.dart build_app/lib/main.dart
-          MANIFEST="build_app/android/app/src/main/AndroidManifest.xml"
+          flutter create --org com.ahmedonesy --project-name the_system_v5 build_app
+          cd build_app
+          flutter pub add webview_flutter
+          cp ../lib/main.dart lib/main.dart
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$MANIFEST" || \
             sed -i '0,/<application/{s|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|}' "$MANIFEST"
 
@@ -40,10 +42,10 @@ jobs:
         working-directory: build_app
         run: |
           flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v4.apk
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v5.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: build_app/build/app/outputs/flutter-apk/the-system-v4.apk
+          path: build_app/build/app/outputs/flutter-apk/the-system-v5.apk
           archive: false
