@@ -30,7 +30,7 @@ jobs:
 
       - name: Create project and copy main.dart
         run: |
-          flutter create --org com.example --project-name the_system_de build_app
+          flutter create --org com.ahmedonesy --project-name the_system_v4 build_app
           cp lib/main.dart build_app/lib/main.dart
           MANIFEST="build_app/android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$MANIFEST" || \
@@ -38,10 +38,12 @@ jobs:
 
       - name: Build release APK
         working-directory: build_app
-        run: flutter build apk --release --target-platform android-arm64
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v4.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          path: build_app/build/app/outputs/flutter-apk/the-system-v4.apk
           archive: false
