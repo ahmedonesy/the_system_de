@@ -30,9 +30,9 @@ jobs:
 
       - name: Create project and add packages
         run: |
-          flutter create --org com.ahmedonesy --project-name the_system_v5 build_app
+          flutter create --org com.ahmedonesy --project-name the_system_v6 build_app
           cd build_app
-          flutter pub add webview_flutter
+          flutter pub add webview_flutter audioplayers file_picker youtube_explode_dart
           cp ../lib/main.dart lib/main.dart
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$MANIFEST" || \
@@ -42,10 +42,10 @@ jobs:
         working-directory: build_app
         run: |
           flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v5.apk
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v6.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: build_app/build/app/outputs/flutter-apk/the-system-v5.apk
+          path: build_app/build/app/outputs/flutter-apk/the-system-v6.apk
           archive: false
