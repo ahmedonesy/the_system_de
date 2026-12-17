@@ -681,15 +681,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _attachLocalAudio(MediaSourceItem media) async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
-      final picked = result?.files.single.path;
-      if (picked == null || picked.isEmpty) return;
+      final picked = await FilePicker.pickFile(type: FileType.audio);
+      if (picked == null) return;
       final dir = await LocalStore.getAudioDir();
       if (dir == null) return;
-      final parts = picked.split('.');
+      final parts = picked.name.split('.');
       final ext = parts.length > 1 ? parts.last.toLowerCase() : 'mp3';
       final dest = File('${dir.path}/audio_${media.id}.$ext');
-      await File(picked).copy(dest.path);
+      final path = picked.path;
+      if (path != null && path.isNotEmpty) {
+        await File(path).copy(dest.path);
+      } else {
+        final bytes = await picked.readAsBytes();
+        await dest.writeAsBytes(bytes, flush: true);
+      }
       setState(() {
         media.audioPath = dest.path;
       });
