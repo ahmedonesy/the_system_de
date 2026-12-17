@@ -12,6 +12,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 typedef VocabList = List<VocabItem>;
 typedef MediaList = List<MediaSourceItem>;
 typedef ShadowList = List<ShadowSentenceItem>;
+typedef JsonMap = Map<String, dynamic>;
 
 void main() {
   runApp(const TheSystemApp());
@@ -118,7 +119,7 @@ class VocabItem {
     return displayForm.trim().substring(a.length + 1).trim();
   }
 
-  Map<String, dynamic> toJson() => {
+  JsonMap toJson() => {
         'id': id,
         'lemma': lemma,
         'display_form': displayForm,
@@ -138,7 +139,7 @@ class VocabItem {
         'next_review_ms': nextReviewMs,
       };
 
-  factory VocabItem.fromJson(Map<String, dynamic> j) => VocabItem(
+  factory VocabItem.fromJson(JsonMap j) => VocabItem(
         id: j['id']?.toString() ??
             DateTime.now().microsecondsSinceEpoch.toString(),
         lemma: (j['lemma'] ?? j['display_form'] ?? '')
@@ -183,7 +184,7 @@ class MediaSourceItem {
   bool get hasAudioFile =>
       audioPath.isNotEmpty && File(audioPath).existsSync();
 
-  Map<String, dynamic> toJson() => {
+  JsonMap toJson() => {
         'id': id,
         'title': title,
         'url': url,
@@ -192,7 +193,7 @@ class MediaSourceItem {
         'created_at_ms': createdAtMs,
       };
 
-  factory MediaSourceItem.fromJson(Map<String, dynamic> j) => MediaSourceItem(
+  factory MediaSourceItem.fromJson(JsonMap j) => MediaSourceItem(
         id: j['id']?.toString() ??
             DateTime.now().microsecondsSinceEpoch.toString(),
         title: (j['title'] ?? 'مقطع ألماني').toString(),
@@ -234,7 +235,7 @@ class ShadowSentenceItem {
       nextReviewMs == 0 ||
       nextReviewMs <= DateTime.now().millisecondsSinceEpoch;
 
-  Map<String, dynamic> toJson() => {
+  JsonMap toJson() => {
         'id': id,
         'text_de': textDe,
         'text_ar': textAr,
@@ -247,15 +248,15 @@ class ShadowSentenceItem {
         'created_at_ms': createdAtMs,
       };
 
-  factory ShadowSentenceItem.fromJson(Map<String, dynamic> j) =>
-      ShadowSentenceItem(
+  factory ShadowSentenceItem.fromJson(JsonMap j) => ShadowSentenceItem(
         id: j['id']?.toString() ??
             DateTime.now().microsecondsSinceEpoch.toString(),
         textDe: (j['text_de'] ?? j['sentence_de'] ?? '').toString().trim(),
         textAr: (j['text_ar'] ?? j['sentence_ar'] ?? '').toString().trim(),
         mediaTitle: (j['media_title'] ?? '').toString(),
         audioPath: (j['audio_path'] ?? '').toString(),
-        startMs: int.tryParse('${j['start_ms'] ?? j['audio_start_ms'] ?? 0}') ?? 0,
+        startMs:
+            int.tryParse('${j['start_ms'] ?? j['audio_start_ms'] ?? 0}') ?? 0,
         endMs: int.tryParse('${j['end_ms'] ?? j['audio_end_ms'] ?? 0}') ?? 0,
         reps: int.tryParse('${j['reps'] ?? 0}') ?? 0,
         nextReviewMs: int.tryParse('${j['next_review_ms'] ?? 0}') ?? 0,
@@ -352,7 +353,7 @@ class LocalStore {
       if (decoded is! List) return [];
       return decoded
           .whereType()
-          .map((e) => VocabItem.fromJson(Map<String, dynamic>.from(e)))
+          .map((e) => VocabItem.fromJson(JsonMap.from(e)))
           .toList();
     } catch (_) {
       return [];
@@ -372,14 +373,14 @@ class LocalStore {
     }
   }
 
-  static Future> loadMeta() async {
+  static Future<JsonMap> loadMeta() async {
     try {
       await _getWritableDir();
       final f = _cachedMetaFile;
       if (f == null || !await f.exists()) return {};
       final raw = jsonDecode(await f.readAsString());
       if (raw is Map) {
-        return Map<String, dynamic>.from(raw);
+        return JsonMap.from(raw);
       }
       return {};
     } catch (_) {
@@ -387,7 +388,7 @@ class LocalStore {
     }
   }
 
-  static Future<void> saveMeta(Map<String, dynamic> meta) async {
+  static Future<void> saveMeta(JsonMap meta) async {
     try {
       await _getWritableDir();
       final f = _cachedMetaFile;
@@ -405,7 +406,7 @@ class LocalStore {
       if (decoded is! List) return [];
       return decoded
           .whereType()
-          .map((e) => MediaSourceItem.fromJson(Map<String, dynamic>.from(e)))
+          .map((e) => MediaSourceItem.fromJson(JsonMap.from(e)))
           .toList();
     } catch (_) {
       return [];
@@ -433,7 +434,7 @@ class LocalStore {
       if (decoded is! List) return [];
       return decoded
           .whereType()
-          .map((e) => ShadowSentenceItem.fromJson(Map<String, dynamic>.from(e)))
+          .map((e) => ShadowSentenceItem.fromJson(JsonMap.from(e)))
           .toList();
     } catch (_) {
       return [];
@@ -582,7 +583,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('⚠️ ملف الصوت غير موجود. حمّله أو أرفقه من الدرس أولاً.'),
+            content:
+                Text('⚠️ ملف الصوت غير موجود. حمّله أو أرفقه من الدرس أولاً.'),
           ),
         );
       }
@@ -681,7 +683,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _attachLocalAudio(MediaSourceItem media) async {
     try {
-      final picked = await FilePicker.pickFile(type: FileType.audio);
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+      final picked = result?.files.single;
       if (picked == null) return;
       final dir = await LocalStore.getAudioDir();
       if (dir == null) return;
@@ -691,9 +694,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final path = picked.path;
       if (path != null && path.isNotEmpty) {
         await File(path).copy(dest.path);
+      } else if (picked.bytes != null) {
+        await dest.writeAsBytes(picked.bytes!, flush: true);
       } else {
-        final bytes = await picked.readAsBytes();
-        await dest.writeAsBytes(bytes, flush: true);
+        return;
       }
       setState(() {
         media.audioPath = dest.path;
@@ -764,7 +768,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     })();
   ''';
 
-  void _ensureWebViewInit({String initialUrl = 'https://m.youtube.com'}) {
+  void _ensureWebViewInit({String initialUrl = '[https://m.youtube.com](https://m.youtube.com)'}) {
     if (_webCtrl != null) return;
     try {
       final ctrl = WebViewController()
@@ -805,7 +809,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       String text = (decoded['text'] ?? '').toString().trim();
       final err = decoded['error']?.toString();
 
-      if (text.isEmpty && url.contains('youtube.com') ||
+      if ((text.isEmpty && url.contains('youtube.com')) ||
           (text.isEmpty && url.contains('youtu.be'))) {
         final fallback = await _fetchTimedSrtViaExplode(url);
         if (fallback != null && fallback.isNotEmpty) {
@@ -842,7 +846,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('✅ تم سحب السكربت بالتوقيت الدقيق! يمكنك الآن تحميل الصوت أو إرساله للتحليل.'),
+          content: Text(
+            '✅ تم سحب السكربت بالتوقيت الدقيق! يمكنك الآن تحميل الصوت أو إرساله للتحليل.',
+          ),
         ),
       );
     } catch (_) {
@@ -1053,7 +1059,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _saveMeta();
   }
 
-  String _detectDomain(Map<String, dynamic> item) {
+  String _detectDomain(JsonMap item) {
     final d = (item['domain'] ?? '').toString().toLowerCase();
     if (d == 'medical') return 'medical';
     if (d == 'general') return 'general';
@@ -1178,7 +1184,7 @@ ${media.srtText}''';
       client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 25);
       final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/${_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
+        '[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
@@ -1480,7 +1486,8 @@ ${media.srtText}''';
                           fontFamily: 'monospace',
                         ),
                         decoration: InputDecoration(
-                          hintText: '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
+                          hintText:
+                              '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
                           filled: true,
                           fillColor: const Color(0xFF030712),
                           border: OutlineInputBorder(
@@ -1772,7 +1779,7 @@ ${media.srtText}''';
 
       for (final it in items) {
         if (it is! Map) continue;
-        final mapIt = Map<String, dynamic>.from(it);
+        final mapIt = JsonMap.from(it);
         final lm = (mapIt['lemma'] ?? mapIt['display_form'] ?? '')
             .toString()
             .toLowerCase()
@@ -1816,7 +1823,7 @@ ${media.srtText}''';
           _shadows.map((s) => s.textDe.toLowerCase()).toSet();
       for (final sh in shadowItems) {
         if (sh is! Map) continue;
-        final mapSh = Map<String, dynamic>.from(sh);
+        final mapSh = JsonMap.from(sh);
         final txt = (mapSh['text_de'] ?? mapSh['sentence_de'] ?? '')
             .toString()
             .trim();
