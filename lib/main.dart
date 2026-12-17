@@ -759,7 +759,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     })();
   ''';
 
-  void _ensureWebViewInit({String initialUrl = '[https://m.youtube.com](https://m.youtube.com)'}) {
+  void _ensureWebViewInit({String initialUrl = 'https://m.youtube.com'}) {
     if (_webCtrl != null) return;
     try {
       final ctrl = WebViewController()
@@ -1173,7 +1173,7 @@ ${media.srtText}''';
       client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 25);
       final uri = Uri.parse(
-        '[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
+        'https://generativelanguage.googleapis.com/v1beta/models/${_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
