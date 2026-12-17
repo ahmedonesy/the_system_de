@@ -345,10 +345,11 @@ class _MainShellState extends State<MainShell> {
   Set<String> _matchedIds = {};
   String? _wrongPairNote;
 
-  // YouTube WebView state
+  // YouTube WebView state (lazy & safe)
   int _mediaSubTab = 0; // 0: Embedded YouTube, 1: Saved Clips
-  late final WebViewController _webCtrl;
+  WebViewController? _webCtrl;
   bool _webExtracting = false;
+  String? _webError;
 
   final Random _rng = Random();
 
@@ -360,21 +361,28 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    _initWebView();
     _loadData();
   }
 
-  void _initWebView() {
-    _webCtrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF030712))
-      ..addJavaScriptChannel(
-        'SystemChannel',
-        onMessageReceived: (JavaScriptMessage msg) {
-          _handleWebChannelMessage(msg.message);
-        },
-      )
-      ..loadRequest(Uri.parse('[https://m.youtube.com](https://m.youtube.com)'));
+  void _ensureWebViewInit({String initialUrl = 'https://m.youtube.com'}) {
+    if (_webCtrl != null) return;
+    try {
+      final ctrl = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF030712))
+        ..addJavaScriptChannel(
+          'SystemChannel',
+          onMessageReceived: (JavaScriptMessage msg) {
+            _handleWebChannelMessage(msg.message);
+          },
+        );
+      _webCtrl = ctrl;
+      _webError = null;
+      ctrl.loadRequest(Uri.parse(initialUrl));
+    } catch (_) {
+      _webCtrl = null;
+      _webError = 'تعذّر تشغيل المتصفح الداخلي على هذا الجهاز.';
+    }
   }
 
   void _handleWebChannelMessage(String raw) {
@@ -427,6 +435,8 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _extractCaptionsFromWebView() async {
+    final ctrl = _webCtrl;
+    if (ctrl == null) return;
     setState(() => _webExtracting = true);
     const js = r'''
       (async function() {
@@ -485,7 +495,7 @@ class _MainShellState extends State<MainShell> {
       })();
     ''';
     try {
-      await _webCtrl.runJavaScript(js);
+      await ctrl.runJavaScript(js);
     } catch (_) {
       if (mounted) {
         setState(() => _webExtracting = false);
@@ -1483,6 +1493,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildMediaTab() {
+    if (_mediaSubTab == 0 && _webCtrl == null && _webError == null) {
+      _ensureWebViewInit();
+    }
+    final ctrl = _webCtrl;
+
     return Column(
       children: [
         Padding(
@@ -1493,7 +1508,12 @@ class _MainShellState extends State<MainShell> {
                 child: ChoiceChip(
                   label: const Text('▶️ متصفح يوتيوب'),
                   selected: _mediaSubTab == 0,
-                  onSelected: (_) => setState(() => _mediaSubTab = 0),
+                  onSelected: (_) {
+                    setState(() {
+                      _mediaSubTab = 0;
+                      _ensureWebViewInit();
+                    });
+                  },
                 ),
               ),
               const SizedBox(width: 8),
@@ -1522,16 +1542,18 @@ class _MainShellState extends State<MainShell> {
                 IconButton(
                   tooltip: 'رجوع',
                   icon: const Icon(Icons.arrow_back, size: 20),
-                  onPressed: () async {
-                    if (await _webCtrl.canGoBack()) {
-                      await _webCtrl.goBack();
-                    }
-                  },
+                  onPressed: ctrl == null
+                      ? null
+                      : () async {
+                          if (await ctrl.canGoBack()) {
+                            await ctrl.goBack();
+                          }
+                        },
                 ),
                 IconButton(
                   tooltip: 'تحديث',
                   icon: const Icon(Icons.refresh, size: 20),
-                  onPressed: () => _webCtrl.reload(),
+                  onPressed: ctrl == null ? null : () => ctrl.reload(),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1541,8 +1563,9 @@ class _MainShellState extends State<MainShell> {
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
-                    onPressed:
-                        _webExtracting ? null : _extractCaptionsFromWebView,
+                    onPressed: (_webExtracting || ctrl == null)
+                        ? null
+                        : _extractCaptionsFromWebView,
                     icon: const Icon(Icons.subtitles, size: 18),
                     label: Text(
                       _webExtracting
@@ -1559,7 +1582,29 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           Expanded(
-            child: WebViewWidget(controller: _webCtrl),
+            child: ctrl != null
+                ? WebViewWidget(controller: ctrl)
+                : Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _webError ?? 'المتصفح غير جاهز بعد.',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            setState(() {
+                              _webError = null;
+                              _ensureWebViewInit();
+                            });
+                          },
+                          child: const Text('إعادة المحاولة'),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ] else
           Expanded(
@@ -1616,8 +1661,12 @@ class _MainShellState extends State<MainShell> {
                                     ),
                                     TextButton(
                                       onPressed: () {
-                                        _webCtrl.loadRequest(Uri.parse(m.url));
-                                        setState(() => _mediaSubTab = 0);
+                                        setState(() {
+                                          _mediaSubTab = 0;
+                                          _ensureWebViewInit(initialUrl: m.url);
+                                          _webCtrl
+                                              ?.loadRequest(Uri.parse(m.url));
+                                        });
                                       },
                                       child: const Text('تشغيل'),
                                     ),
@@ -1877,116 +1926,112 @@ class _MainShellState extends State<MainShell> {
     final ratio = items.isEmpty ? 0.0 : mastered / items.length;
     final accent = isMedical ? Colors.tealAccent : const Color(0xFF00D8FF);
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 34,
-            child: Column(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: items.isNotEmpty
-                        ? accent
-                        : const Color(0xFF1E293B),
-                    border: Border.all(color: accent, width: 2),
-                  ),
-                  child: Center(
-                    child: Text(
-                      isMedical ? '🩺' : keyName,
-                      style: TextStyle(
-                        fontSize: isMedical ? 11 : 9,
-                        fontWeight: FontWeight.bold,
-                        color: items.isNotEmpty ? Colors.black : Colors.white70,
-                      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 34,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: items.isNotEmpty ? accent : const Color(0xFF1E293B),
+                  border: Border.all(color: accent, width: 2),
+                ),
+                child: Center(
+                  child: Text(
+                    isMedical ? '🩺' : keyName,
+                    style: TextStyle(
+                      fontSize: isMedical ? 11 : 9,
+                      fontWeight: FontWeight.bold,
+                      color: items.isNotEmpty ? Colors.black : Colors.white70,
                     ),
                   ),
                 ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: const Color.fromRGBO(0, 216, 255, 0.35),
-                    ),
+              ),
+              if (!isLast)
+                Container(
+                  width: 2,
+                  height: 92,
+                  color: const Color.fromRGBO(0, 216, 255, 0.35),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0A1124),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isMedical
+                    ? const Color.fromRGBO(100, 255, 218, 0.35)
+                    : const Color.fromRGBO(0, 216, 255, 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: accent,
                   ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 11, color: Colors.white60),
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: ratio,
+                  backgroundColor: const Color(0xFF1E293B),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'متقَنة: $mastered / ${items.length} • مستحق: $due',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _launchTrainingFromNode(
+                        level: isMedical ? 'ALL' : keyName,
+                        medical: isMedical,
+                      ),
+                      child: Text(
+                        'تدرّب الآن ⟵',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A1124),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isMedical
-                      ? const Color.fromRGBO(100, 255, 218, 0.35)
-                      : const Color.fromRGBO(0, 216, 255, 0.3),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: accent,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 11, color: Colors.white60),
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: ratio,
-                    backgroundColor: const Color(0xFF1E293B),
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'متقَنة: $mastered / ${items.length} • مستحق: $due',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.white70,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _launchTrainingFromNode(
-                          level: isMedical ? 'ALL' : keyName,
-                          medical: isMedical,
-                        ),
-                        child: Text(
-                          'تدرّب الآن ⟵',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -2879,6 +2924,8 @@ class _MainShellState extends State<MainShell> {
               _showAnswer = false;
               _selectedAnswer = null;
               _prepareTrainingRound();
+            } else if (i == 3 && _mediaSubTab == 0) {
+              _ensureWebViewInit();
             }
           });
         },
