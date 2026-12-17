@@ -1,0 +1,47 @@
+name: Build THE SYSTEM APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'lib/main.dart'
+      - '.github/workflows/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create project and copy main.dart
+        run: |
+          flutter create --org com.example --project-name the_system_de build_app
+          cp lib/main.dart build_app/lib/main.dart
+          MANIFEST="build_app/android/app/src/main/AndroidManifest.xml"
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            sed -i '0,/<application/{s|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|}' "$MANIFEST"
+
+      - name: Build release APK
+        working-directory: build_app
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          archive: false
