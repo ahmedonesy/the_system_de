@@ -87,6 +87,7 @@ jobs:
           class MainActivity : FlutterActivity() {
               private val channelName = "com.ahmedonesy.the_system/ytdlp"
               private var ytdlReady = false
+              private var ytdlUpdated = false
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
@@ -104,6 +105,12 @@ jobs:
                                       if (!ytdlReady) {
                                           YoutubeDL.getInstance().init(applicationContext)
                                           ytdlReady = true
+                                      }
+                                      if (!ytdlUpdated) {
+                                          try {
+                                              YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
+                                          } catch (_: Throwable) {}
+                                          ytdlUpdated = true
                                       }
                                       val outFile = File(outPath)
                                       if (outFile.exists()) outFile.delete()
