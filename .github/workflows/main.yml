@@ -43,6 +43,13 @@ jobs:
           grep -q 'EnableImpeller' "$MANIFEST" || \
             sed -i 's|</application>|        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n    </application>|' "$MANIFEST"
 
+          cat << 'EOF' > android/app/proguard-rules.pro
+          -keep class com.yausername.** { *; }
+          -dontwarn com.yausername.**
+          -keep class com.fasterxml.jackson.** { *; }
+          -dontwarn com.fasterxml.jackson.**
+          EOF
+
           APP_GRADLE="android/app/build.gradle.kts"
           if [ -f "$APP_GRADLE" ]; then
             cat << 'EOF' >> "$APP_GRADLE"
@@ -52,6 +59,7 @@ jobs:
           }
           EOF
             sed -i 's|android {|android {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }|' "$APP_GRADLE"
+            sed -i 's|signingConfig = signingConfigs.getByName("debug")|signingConfig = signingConfigs.getByName("debug")\n            isMinifyEnabled = false\n            isShrinkResources = false|' "$APP_GRADLE"
           else
             APP_GRADLE="android/app/build.gradle"
             cat << 'EOF' >> "$APP_GRADLE"
@@ -94,7 +102,7 @@ jobs:
                               Thread {
                                   try {
                                       if (!ytdlReady) {
-                                          YoutubeDL.getInstance().init(application)
+                                          YoutubeDL.getInstance().init(applicationContext)
                                           ytdlReady = true
                                       }
                                       val outFile = File(outPath)
@@ -113,9 +121,9 @@ jobs:
                                               result.error("DL_ERR", "Output file not created", null)
                                           }
                                       }
-                                  } catch (e: Exception) {
+                                  } catch (t: Throwable) {
                                       Handler(Looper.getMainLooper()).post {
-                                          result.error("YTDL_ERR", e.message ?: "Download failed", null)
+                                          result.error("YTDL_ERR", "${t.javaClass.simpleName}: ${t.message}", null)
                                       }
                                   }
                               }.start()
