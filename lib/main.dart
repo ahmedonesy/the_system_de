@@ -31,7 +31,6 @@ const Color kGreenDark = Color(0xFF26AF58);
 const Color kRed = Color(0xFFFF4757);
 const Color kRedDark = Color(0xFFD63031);
 const Color kPink = Color(0xFFFF6B8B);
-const Color kShadowBlack = Color(0xFF150A21);
 
 const List<String> kWordTypes = [
   'Nomen',
@@ -285,7 +284,11 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
             children: [
               CustomPaint(
                 size: const Size(82, 82),
-                painter: _JinwooPainter(stageIdx: idx, pulse: val, auraColor: cur.auraColor),
+                painter: _JinwooPainter(
+                  stageIdx: idx,
+                  pulse: val,
+                  auraColor: cur.auraColor,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -295,7 +298,10 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: cur.auraColor.withAlpha(45),
                             borderRadius: BorderRadius.circular(8),
@@ -326,7 +332,10 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                     const SizedBox(height: 4),
                     Text(
                       cur.desc,
-                      style: const TextStyle(fontSize: 11, color: Colors.white60),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white60,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -356,7 +365,8 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                       child: LinearProgressIndicator(
                         value: _getProgressValue(widget.xp, idx),
                         backgroundColor: kBg,
-                        valueColor: AlwaysStoppedAnimation<Color>(cur.auraColor),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(cur.auraColor),
                         minHeight: 8,
                       ),
                     ),
@@ -387,21 +397,23 @@ class _JinwooPainter extends CustomPainter {
   final double pulse;
   final Color auraColor;
 
-  _JinwooPainter({required this.stageIdx, required this.pulse, required this.auraColor});
+  _JinwooPainter({
+    required this.stageIdx,
+    required this.pulse,
+    required this.auraColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // 1. Dynamic background aura
     final auraRadius = 32 + (stageIdx * 1.5) + (pulse * 5);
     final auraPaint = Paint()
       ..color = auraColor.withAlpha((40 + pulse * 45).round())
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(cx, cy), auraRadius, auraPaint);
 
-    // Ethereal shadow particle wisps for higher ranks
     if (stageIdx >= 3) {
       final wispPaint = Paint()
         ..color = auraColor.withAlpha(60)
@@ -419,18 +431,18 @@ class _JinwooPainter extends CustomPainter {
       }
     }
 
-    // 2. Head / Hood / Armor Base
     final headPaint = Paint()..color = const Color(0xFF0F141C);
     canvas.drawCircle(Offset(cx, cy - 6), 14, headPaint);
 
     if (stageIdx == 0) {
-      // E-Rank Jinwoo: Blue scruffy hoodie
       final hoodPaint = Paint()..color = const Color(0xFF26466D);
-      canvas.drawCircle(Offset(cx, cy - 6), 15, Paint()..color = hoodPaint.color.withAlpha(150));
-      // Bandage patch
+      canvas.drawCircle(
+        Offset(cx, cy - 6),
+        15,
+        Paint()..color = hoodPaint.color.withAlpha(150),
+      );
       final bnd = Paint()..color = Colors.white70;
       canvas.drawRect(Rect.fromLTWH(cx - 5, cy - 4, 4, 3), bnd);
-      // Frail shoulders
       final body = Path()
         ..moveTo(cx - 15, cy + 10)
         ..lineTo(cx + 15, cy + 10)
@@ -439,7 +451,6 @@ class _JinwooPainter extends CustomPainter {
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF1B324D));
     } else if (stageIdx == 1) {
-      // D-Rank: Athletic black training tee
       final body = Path()
         ..moveTo(cx - 18, cy + 10)
         ..lineTo(cx + 18, cy + 10)
@@ -448,7 +459,6 @@ class _JinwooPainter extends CustomPainter {
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF141A24));
     } else if (stageIdx == 2) {
-      // C-Rank: Dark jacket & daggers
       final body = Path()
         ..moveTo(cx - 20, cy + 10)
         ..lineTo(cx + 20, cy + 10)
@@ -456,11 +466,11 @@ class _JinwooPainter extends CustomPainter {
         ..lineTo(cx - 14, cy + 28)
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF1E2530));
-      // Kasaka dagger hint
-      final dag = Paint()..color = kCyan..strokeWidth = 2;
+      final dag = Paint()
+        ..color = kCyan
+        ..strokeWidth = 2;
       canvas.drawLine(Offset(cx - 16, cy + 16), Offset(cx - 22, cy + 24), dag);
     } else if (stageIdx == 3) {
-      // B-Rank: High Hunter Long black trench coat
       final body = Path()
         ..moveTo(cx - 22, cy + 8)
         ..lineTo(cx + 22, cy + 8)
@@ -468,12 +478,10 @@ class _JinwooPainter extends CustomPainter {
         ..lineTo(cx - 16, cy + 30)
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF0A0F16));
-      // Glowing blue eyes
       final eye = Paint()..color = kCyan;
       canvas.drawCircle(Offset(cx - 4, cy - 6), 2, eye);
       canvas.drawCircle(Offset(cx + 4, cy - 6), 2, eye);
     } else if (stageIdx == 4) {
-      // A-Rank: Shadow Necromancer with purple shadows
       final body = Path()
         ..moveTo(cx - 23, cy + 8)
         ..lineTo(cx + 23, cy + 8)
@@ -481,15 +489,20 @@ class _JinwooPainter extends CustomPainter {
         ..lineTo(cx - 17, cy + 32)
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF150A24));
-      // Purple glow
       final eye = Paint()..color = kPurple;
       canvas.drawCircle(Offset(cx - 4, cy - 6), 2.2, eye);
       canvas.drawCircle(Offset(cx + 4, cy - 6), 2.2, eye);
-      // Floating wisps
-      canvas.drawCircle(Offset(cx - 20, cy + 4), 3, Paint()..color = kPurple.withAlpha(160));
-      canvas.drawCircle(Offset(cx + 20, cy + 4), 3, Paint()..color = kPurple.withAlpha(160));
+      canvas.drawCircle(
+        Offset(cx - 20, cy + 4),
+        3,
+        Paint()..color = kPurple.withAlpha(160),
+      );
+      canvas.drawCircle(
+        Offset(cx + 20, cy + 4),
+        3,
+        Paint()..color = kPurple.withAlpha(160),
+      );
     } else {
-      // S-Rank: Sovereign Shadow Monarch
       final body = Path()
         ..moveTo(cx - 25, cy + 6)
         ..lineTo(cx + 25, cy + 6)
@@ -497,7 +510,6 @@ class _JinwooPainter extends CustomPainter {
         ..lineTo(cx - 18, cy + 34)
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF0F051C));
-      // Sharp shoulders / sovereign armor horns
       final armor = Path()
         ..moveTo(cx - 23, cy + 6)
         ..lineTo(cx - 27, cy - 2)
@@ -505,12 +517,16 @@ class _JinwooPainter extends CustomPainter {
         ..moveTo(cx + 23, cy + 6)
         ..lineTo(cx + 27, cy - 2)
         ..lineTo(cx + 18, cy + 6);
-      canvas.drawPath(armor, Paint()..color = kPurple..style = PaintingStyle.stroke..strokeWidth = 2);
-      // Royal purple eyes & crown aura
+      canvas.drawPath(
+        armor,
+        Paint()
+          ..color = kPurple
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
       final eye = Paint()..color = const Color(0xFFD699FF);
       canvas.drawCircle(Offset(cx - 4, cy - 6), 2.5, eye);
       canvas.drawCircle(Offset(cx + 4, cy - 6), 2.5, eye);
-      // Crown points
       final crn = Path()
         ..moveTo(cx - 6, cy - 21)
         ..lineTo(cx - 3, cy - 26)
@@ -520,7 +536,6 @@ class _JinwooPainter extends CustomPainter {
       canvas.drawPath(crn, Paint()..color = kGold);
     }
 
-    // Outer border ring
     canvas.drawCircle(
       Offset(cx, cy),
       size.width / 2 - 2,
@@ -533,7 +548,9 @@ class _JinwooPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JinwooPainter old) =>
-      old.stageIdx != stageIdx || old.pulse != pulse || old.auraColor != auraColor;
+      old.stageIdx != stageIdx ||
+      old.pulse != pulse ||
+      old.auraColor != auraColor;
 }
 
 class SystemBotWidget extends StatefulWidget {
@@ -852,6 +869,8 @@ class MediaSourceItem {
   bool get hasAudioFile =>
       audioPath.isNotEmpty && File(audioPath).existsSync();
 
+  bool get hasAiTranslation => cues.any((c) => c.textAr.trim().isNotEmpty);
+
   JsonMap toJson() => {
         'id': id,
         'title': title,
@@ -865,7 +884,10 @@ class MediaSourceItem {
   factory MediaSourceItem.fromJson(JsonMap j) {
     final cuesRaw = j['cues'] as List?;
     final List<TimedCue> parsedCues = cuesRaw != null
-        ? cuesRaw.whereType().map((e) => TimedCue.fromJson(JsonMap.from(e))).toList()
+        ? cuesRaw
+            .whereType()
+            .map((e) => TimedCue.fromJson(JsonMap.from(e)))
+            .toList()
         : [];
     return MediaSourceItem(
       id: j['id']?.toString() ??
@@ -1183,16 +1205,86 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Set<String> _matchedIds = {};
   String? _wrongPairNote;
 
-  // Media Tab
-  int _mediaSubTab = 1; // 0: YouTube browser, 1: Lessons, 2: Shadowing
+  // YouTube WebView + Live AI Dual Subtitles Overlay
+  int _mediaSubTab = 0; // 0: YouTube, 1: Lessons, 2: Shadowing
   WebViewController? _webCtrl;
   bool _webError = false;
+  bool _webExtracting = false;
+  bool _aiOverlayEnabled = false;
+  bool _aiOverlayHideAr = false;
+  MediaSourceItem? _activeOverlayMedia;
+  String _liveAiDe = '';
+  String _liveAiAr = '';
 
   final Random _rng = Random();
   final RegExp _medRx = RegExp(
     r'(itis|ose|skopie|ektomie|therapie|diagnose|symptom|infarkt|hyperton|diabet|anamnes|patient|klinik|schmerz|blutdruck|fieber|infektion|verschreib|untersuch)',
     caseSensitive: false,
   );
+
+  static const String _jsInterceptor = r'''
+    (function() {
+      if (window.__sysHookInstalled) return;
+      window.__sysHookInstalled = true;
+      window.__sysCapCache = { url: '', title: '', raw: '' };
+
+      const origFetch = window.fetch;
+      window.fetch = async function(...args) {
+        const resp = await origFetch.apply(this, args);
+        try {
+          const reqUrl = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
+          if (reqUrl.includes('api/timedtext')) {
+            const clone = resp.clone();
+            const txt = await clone.text();
+            if (txt && txt.length > 20) {
+              window.__sysCapCache = {
+                url: window.location.href,
+                title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+                raw: txt
+              };
+            }
+          }
+        } catch (_) {}
+        return resp;
+      };
+
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function(method, url) {
+        this.__sysUrl = url || '';
+        return origOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function() {
+        this.addEventListener('load', function() {
+          try {
+            if (this.__sysUrl && this.__sysUrl.includes('api/timedtext') && this.responseText && this.responseText.length > 20) {
+              window.__sysCapCache = {
+                url: window.location.href,
+                title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+                raw: this.responseText
+              };
+            }
+          } catch (_) {}
+        });
+        return origSend.apply(this, arguments);
+      };
+
+      if (!window.__sysTimeTimer) {
+        window.__sysTimeTimer = setInterval(function() {
+          try {
+            const vid = document.querySelector('video');
+            if (!vid || vid.paused) return;
+            const ms = Math.floor(vid.currentTime * 1000);
+            SystemChannel.postMessage(JSON.stringify({
+              type: 'video_time',
+              url: window.location.href,
+              ms: ms
+            }));
+          } catch (_) {}
+        }, 250);
+      }
+    })();
+  ''';
 
   @override
   void initState() {
@@ -1235,6 +1327,321 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
+  String _extractVideoId(String url) {
+    final m = RegExp(r'(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})')
+        .firstMatch(url);
+    return m?.group(1) ?? '';
+  }
+
+  void _syncAiOverlayForTime(String currentUrl, int ms) {
+    if (!_aiOverlayEnabled) return;
+    MediaSourceItem? target = _activeOverlayMedia;
+    final curVid = _extractVideoId(currentUrl);
+    if (curVid.isNotEmpty) {
+      for (final m in _mediaList) {
+        if (_extractVideoId(m.url) == curVid) {
+          target = m;
+          break;
+        }
+      }
+    }
+    if (target == null) return;
+    final cues =
+        target.cues.isNotEmpty ? target.cues : _parseTimedCues(target.srtText);
+    if (cues.isEmpty) return;
+
+    TimedCue? hit;
+    for (final c in cues) {
+      if (ms >= c.startMs && ms <= c.endMs) {
+        hit = c;
+        break;
+      }
+    }
+    final newDe = hit?.text ?? '';
+    final newAr = hit?.textAr ?? '';
+    if (newDe != _liveAiDe || newAr != _liveAiAr) {
+      setState(() {
+        _activeOverlayMedia = target;
+        _liveAiDe = newDe;
+        _liveAiAr = newAr;
+      });
+    }
+  }
+
+  void _openLessonInYoutubeWithAi(MediaSourceItem media) {
+    if (media.url.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ لا يوجد رابط يوتيوب محفوظ لهذا الدرس.')),
+      );
+      return;
+    }
+    setState(() {
+      _activeOverlayMedia = media;
+      _aiOverlayEnabled = true;
+      _liveAiDe = media.hasAiTranslation
+          ? '▶️ شغّل الفيديو لتظهر الترجمة الثنائية (AI) متزامنة...'
+          : '⚠️ لم تُترجم هذا الدرس بـ AI بعد (سيظهر الألماني فقط)';
+      _liveAiAr = '';
+      _mediaSubTab = 0;
+      _ensureWebViewInit();
+    });
+    try {
+      _webCtrl?.loadRequest(Uri.parse(media.url.trim()));
+    } catch (_) {}
+  }
+
+  void _ensureWebViewInit() {
+    if (_webCtrl != null) return;
+    try {
+      final ctrl = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(kBg)
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onPageFinished: (_) {
+              _webCtrl?.runJavaScript(_jsInterceptor);
+            },
+          ),
+        )
+        ..addJavaScriptChannel(
+          'SystemChannel',
+          onMessageReceived: (JavaScriptMessage msg) {
+            _handleWebChannelMessage(msg.message);
+          },
+        );
+      _webCtrl = ctrl;
+      _webError = false;
+      ctrl.loadRequest(Uri.https('m.youtube.com', '/'));
+    } catch (_) {
+      _webCtrl = null;
+      _webError = true;
+    }
+  }
+
+  Future<void> _handleWebChannelMessage(String raw) async {
+    if (!mounted) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        setState(() => _webExtracting = false);
+        return;
+      }
+      if (decoded['type'] == 'video_time') {
+        final url = (decoded['url'] ?? '').toString();
+        final ms = int.tryParse('${decoded['ms'] ?? 0}') ?? 0;
+        _syncAiOverlayForTime(url, ms);
+        return;
+      }
+
+      final url = (decoded['url'] ?? '').toString().trim();
+      final title = (decoded['title'] ?? 'مقطع يوتيوب').toString().trim();
+      String text = (decoded['text'] ?? '').toString().trim();
+      final err = decoded['error']?.toString();
+
+      if ((text.isEmpty && url.contains('youtube.com')) ||
+          (text.isEmpty && url.contains('youtu.be'))) {
+        final fallback = await _fetchTimedSrtViaExplode(url);
+        if (fallback != null && fallback.isNotEmpty) {
+          text = fallback;
+        }
+      }
+
+      setState(() => _webExtracting = false);
+
+      if (text.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '⚠️ ${err ?? 'شغّل الفيديو وفعّل الترجمة (CC) لثانية ثم اضغط السحب.'}',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final item = MediaSourceItem(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        title: title.isEmpty ? 'مقطع يوتيوب' : title,
+        url: url,
+        srtText: text,
+        createdAtMs: DateTime.now().millisecondsSinceEpoch,
+        cues: _parseTimedCues(text),
+      );
+      setState(() {
+        _mediaList.insert(0, item);
+        _activeOverlayMedia = item;
+        _mediaSubTab = 1;
+      });
+      await LocalStore.saveMedia(_mediaList);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '✅ تم سحب السكربت! اضغط «ترجمة السكربت (AI)» ثم «مشاهدة بترجمة AI».',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _webExtracting = false);
+      }
+    }
+  }
+
+  Future<String?> _fetchTimedSrtViaExplode(String url) async {
+    YoutubeExplode? yt;
+    try {
+      yt = YoutubeExplode();
+      final manifest = await yt.videos.closedCaptions.getManifest(url);
+      if (manifest.tracks.isEmpty) return null;
+      final deTracks = manifest.getByLanguage('de');
+      final trackInfo =
+          deTracks.isNotEmpty ? deTracks.first : manifest.tracks.first;
+      final track = await yt.videos.closedCaptions.get(trackInfo);
+      final caps = track.captions
+          .where((c) => c.text.replaceAll(RegExp(r'\s+'), ' ').trim().isNotEmpty)
+          .toList();
+      final buf = StringBuffer();
+      for (int i = 0; i < caps.length; i++) {
+        final cap = caps[i];
+        final t = cap.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+        final stMs = cap.offset.inMilliseconds;
+        int enMs = (cap.offset + cap.duration).inMilliseconds;
+        if (i + 1 < caps.length) {
+          final nextSt = caps[i + 1].offset.inMilliseconds;
+          if (nextSt > stMs && enMs > nextSt) {
+            enMs = nextSt;
+          }
+        }
+        buf.writeln(i + 1);
+        buf.writeln('${_formatSrtTime(stMs)} --> ${_formatSrtTime(enMs)}');
+        buf.writeln(t);
+        buf.writeln();
+      }
+      return buf.toString().trim();
+    } catch (_) {
+      return null;
+    } finally {
+      yt?.close();
+    }
+  }
+
+  Future<void> _extractCaptionsFromWebView() async {
+    final ctrl = _webCtrl;
+    if (ctrl == null) return;
+    setState(() => _webExtracting = true);
+    const js = r'''
+      (async function() {
+        function fmtTime(ms) {
+          ms = Math.max(0, Math.floor(ms));
+          const h = Math.floor(ms / 3600000);
+          const m = Math.floor((ms % 3600000) / 60000);
+          const s = Math.floor((ms % 60000) / 1000);
+          const r = ms % 1000;
+          const p2 = n => String(n).padStart(2, '0');
+          const p3 = n => String(n).padStart(3, '0');
+          return p2(h) + ':' + p2(m) + ':' + p2(s) + ',' + p3(r);
+        }
+
+        function cuesToSrt(list) {
+          for (let i = 0; i < list.length - 1; i++) {
+            if (list[i + 1].st > list[i].st && list[i].en > list[i + 1].st) {
+              list[i].en = list[i + 1].st;
+            }
+          }
+          return list.map((c, idx) =>
+            (idx + 1) + '\n' + fmtTime(c.st) + ' --> ' + fmtTime(c.en) + '\n' + c.txt
+          ).join('\n\n');
+        }
+
+        function parseRawToSrt(raw) {
+          if (!raw) return '';
+          raw = raw.trim();
+          const list = [];
+          if (raw.startsWith('{')) {
+            try {
+              const j = JSON.parse(raw);
+              const events = j.events || [];
+              for (const ev of events) {
+                if (!ev.segs) continue;
+                const txt = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+                if (!txt) continue;
+                const st = ev.tStartMs || 0;
+                const dur = ev.dDurationMs || 2500;
+                list.push({ st: st, en: st + dur, txt: txt });
+              }
+              return cuesToSrt(list);
+            } catch (_) {}
+          }
+          try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(raw, 'text/xml');
+            const nodes = doc.getElementsByTagName('text');
+            for (let i = 0; i < nodes.length; i++) {
+              const t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
+              if (!t) continue;
+              const st = Math.round(parseFloat(nodes[i].getAttribute('start') || '0') * 1000);
+              const dur = Math.round(parseFloat(nodes[i].getAttribute('dur') || '2.5') * 1000);
+              list.push({ st: st, en: st + dur, txt: t });
+            }
+            return cuesToSrt(list);
+          } catch (_) {}
+          return '';
+        }
+
+        try {
+          const url = window.location.href;
+          const title = (document.title || 'YouTube').replace(' - YouTube', '').trim();
+          if (window.__sysCapCache && window.__sysCapCache.raw) {
+            const srt = parseRawToSrt(window.__sysCapCache.raw);
+            if (srt) {
+              SystemChannel.postMessage(JSON.stringify({ title: title, url: url, text: srt }));
+              return;
+            }
+          }
+          let tracks = null;
+          if (window.ytInitialPlayerResponse &&
+              window.ytInitialPlayerResponse.captions &&
+              window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer) {
+            tracks = window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer.captionTracks;
+          }
+          if (tracks && tracks.length) {
+            const chosen = tracks.find(t => (t.languageCode || '').toLowerCase().startsWith('de')) || tracks[0];
+            let capUrl = (chosen.baseUrl || '').replace(/\\u0026/g, '&');
+            if (capUrl) {
+              const resp = await fetch(capUrl + '&fmt=json3');
+              const rawTxt = await resp.text();
+              const srt = parseRawToSrt(rawTxt);
+              if (srt) {
+                SystemChannel.postMessage(JSON.stringify({ title: title, url: url, text: srt }));
+                return;
+              }
+            }
+          }
+          SystemChannel.postMessage(JSON.stringify({
+            title: title,
+            url: url,
+            text: '',
+            error: 'شغّل الترجمة (CC) في الفيديو لثانية ثم أعد الضغط على السحب.'
+          }));
+        } catch (e) {
+          SystemChannel.postMessage(JSON.stringify({
+            title: (document.title || 'YouTube').replace(' - YouTube', '').trim(),
+            url: window.location.href,
+            text: '',
+            error: 'جارٍ تجربة السحب البديل...'
+          }));
+        }
+      })();
+    ''';
+    try {
+      await ctrl.runJavaScript(_jsInterceptor);
+      await ctrl.runJavaScript(js);
+    } catch (_) {
+      if (mounted) setState(() => _webExtracting = false);
+    }
+  }
+
   Future<void> _checkClipboardForBridgeJson() async {
     try {
       final data = await Clipboard.getData('text/plain');
@@ -1263,7 +1670,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // 100% Comprehensive ZIP Backup & Restore
   Future<void> _createFullZipBackup() async {
     setState(() => _backupBusy = true);
     try {
@@ -1420,7 +1826,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✅ تمت استعادة النسخة الاحتياطية بنجاح: ${_vocab.length} كلمة، ${_shadows.length} جملة، و ${restoredAudioMap.length} ملف صوتي!',
+              '✅ تمت استعادة النسخة الاحتياطية: ${_vocab.length} كلمة، ${_shadows.length} جملة، و ${restoredAudioMap.length} ملف صوتي!',
             ),
           ),
         );
@@ -1467,7 +1873,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 14),
                 DuoButton(
-                  label: _backupBusy ? 'جارٍ التجهيز...' : 'تصدير نسخة احتياطية كاملة (.zip)',
+                  label: _backupBusy
+                      ? 'جارٍ التجهيز...'
+                      : 'تصدير نسخة احتياطية كاملة (.zip)',
                   icon: Icons.archive,
                   color: kPurple,
                   shadowColor: kPurpleDark,
@@ -1480,7 +1888,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 10),
                 DuoButton(
-                  label: _backupBusy ? 'جارٍ الاستعادة...' : 'استعادة نسخة احتياطية من ملف (.zip)',
+                  label: _backupBusy
+                      ? 'جارٍ الاستعادة...'
+                      : 'استعادة نسخة احتياطية من ملف (.zip)',
                   icon: Icons.unarchive,
                   color: kCyan,
                   shadowColor: kCyanDark,
@@ -1510,7 +1920,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  // Retroactive Audio Linking to ALL items in a lesson
   Future<int> _retroLinkAudioToMedia(MediaSourceItem media) async {
     if (media.audioPath.isEmpty) return 0;
     int linked = 0;
@@ -1522,7 +1931,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
     }
     for (final s in _shadows) {
-      if (s.mediaId == media.id || s.mediaTitle == media.title || (s.audioPath.isEmpty && s.endMs > 0)) {
+      if (s.mediaId == media.id ||
+          s.mediaTitle == media.title ||
+          (s.audioPath.isEmpty && s.endMs > 0)) {
         s.mediaId = media.id;
         s.audioPath = media.audioPath;
         linked++;
@@ -1599,7 +2010,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  // Attach Local Audio File Picker
   Future<void> _attachLocalAudio(MediaSourceItem media) async {
     try {
       final picked = await FilePicker.pickFile(type: FileType.audio);
@@ -1671,13 +2081,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  // Gemini Inside-App Dual Subtitles Translation
   Future<void> _translateScriptViaGemini(MediaSourceItem media) async {
     if (_apiKey.trim().isEmpty) {
       _openApiSettingsDialog();
       return;
     }
-    final cues = _parseTimedCues(media.srtText);
+    final cues =
+        media.cues.isNotEmpty ? media.cues : _parseTimedCues(media.srtText);
     if (cues.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('⚠️ لا يوجد نص سكربت لترجمته.')),
@@ -1697,7 +2107,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final slice = cues.sublist(i, min(i + batchSize, cues.length));
       final sliceText = slice.map((c) => '[${c.index}] ${c.text}').join('\n');
 
-      final prompt = '''أنت مترجم لغوي ألماني-عربي محترف. ترجم الأسطر الألمانية التالية بدقة سياقية طبيعية (B2/C1) دون تحريف المعاني.
+      final prompt =
+          '''أنت مترجم لغوي ألماني-عربي محترف. ترجم الأسطر الألمانية التالية بدقة سياقية طبيعية (B2/C1) دون تحريف المعاني.
 أرجع النتيجة بصيغة JSON كقائمة كائنات فقط:
 [
   {"index": 1, "translation": "الترجمة العربية السياقية"}
@@ -1736,12 +2147,15 @@ $sliceText''';
           final parsed = jsonDecode(respBody);
           final candidates = parsed['candidates'];
           if (candidates is List && candidates.isNotEmpty) {
-            final textOut = (candidates[0]['content']['parts'] as List)[0]['text'].toString();
+            final textOut =
+                (candidates[0]['content']['parts'] as List)[0]['text']
+                    .toString();
             final cleanJson = _extractJsonPayload(textOut);
             final List transList = jsonDecode(cleanJson);
             final transMap = {
               for (final item in transList)
-                int.tryParse('${item['index']}') ?? 0: (item['translation'] ?? '').toString().trim()
+                int.tryParse('${item['index']}') ?? 0:
+                    (item['translation'] ?? '').toString().trim()
             };
 
             for (final c in slice) {
@@ -1753,7 +2167,8 @@ $sliceText''';
             }
           }
         }
-      } catch (_) {} finally {
+      } catch (_) {
+      } finally {
         client?.close(force: true);
       }
       if (!mounted) break;
@@ -1770,24 +2185,11 @@ $sliceText''';
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ تم الانتهاء! ترجمة ثنائية لـ $translatedCount سطر جاهزة أوفلاين.'),
+          content: Text(
+            '✅ تم الانتهاء! ترجمة ثنائية لـ $translatedCount سطر جاهزة فوق يوتيوب وأوفلاين.',
+          ),
         ),
       );
-    }
-  }
-
-  void _ensureWebViewInit() {
-    if (_webCtrl != null) return;
-    try {
-      final ctrl = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(kBg)
-        ..loadRequest(Uri.https('m.youtube.com', '/'));
-      _webCtrl = ctrl;
-      _webError = false;
-    } catch (_) {
-      _webCtrl = null;
-      _webError = true;
     }
   }
 
@@ -1861,7 +2263,8 @@ $sliceText''';
   }
 
   String _buildChunkPrompt(String title, String chunkSrt) {
-    final existingLemmas = _vocab.map((v) => v.lemma).where((e) => e.isNotEmpty).toSet().join(', ');
+    final existingLemmas =
+        _vocab.map((v) => v.lemma).where((e) => e.isNotEmpty).toSet().join(', ');
     return '''أنت محلل لغوي ألماني شامل ودقيق لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
 المهمة: حلّل المقطع الموقّت التالي بالكامل واستخرج **كل كلمة ألمانية فريدة حرفياً بنسبة 100% دون أي اختصار أو تجاهل**، وأرجع النتيجة بصيغة JSON فقط.
 
@@ -1915,46 +2318,6 @@ $sliceText''';
 $chunkSrt''';
   }
 
-  Future<void> _sendToGeminiBridge(MediaSourceItem media) async {
-    final prompt = _buildChunkPrompt(media.title, media.srtText);
-    await Clipboard.setData(ClipboardData(text: prompt));
-    setState(() {
-      _detectedClipJson = null;
-    });
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: kCard,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: kBorder, width: 1.5),
-          ),
-          title: const Text(
-            '✨ تم نسخ برومبت التحليل الشامل 100%!',
-            style: TextStyle(color: kCyan, fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          content: const Text(
-            '1. افتح محادثتنا في جيميناي والصق النص المنسوخ.\n'
-            '2. بعد أن يرد جيميناي بملف JSON، اضغط نسخ على رده.\n'
-            '3. ارجع للتطبيق واضغط «استيراد الكل» من الشريط العلوي!',
-            style: TextStyle(color: Colors.white70, height: 1.6, fontSize: 13),
-          ),
-          actions: [
-            DuoButton(
-              label: 'حسناً، فهمت',
-              color: kCyan,
-              shadowColor: kCyanDark,
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _analyzeViaGeminiApi(MediaSourceItem media) async {
     if (_apiKey.trim().isEmpty) {
       _openApiSettingsDialog();
@@ -1975,7 +2338,9 @@ $chunkSrt''';
       final buf = StringBuffer();
       for (final c in slice) {
         buf.writeln(c.index);
-        buf.writeln('${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}');
+        buf.writeln(
+          '${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}',
+        );
         buf.writeln(c.text);
         buf.writeln();
       }
@@ -1991,7 +2356,8 @@ $chunkSrt''';
     for (int i = 0; i < chunks.length; i++) {
       if (!mounted) break;
       setState(() {
-        _apiProgressText = '🤖 جاري التحليل الشامل 100%: دفعة ${i + 1} من ${chunks.length}...';
+        _apiProgressText =
+            '🤖 جاري التحليل الشامل 100%: دفعة ${i + 1} من ${chunks.length}...';
       });
       HttpClient? client;
       try {
@@ -2058,7 +2424,7 @@ $chunkSrt''';
           content: Text(
             successChunks > 0
                 ? '✅ اكتمل التحليل الشامل ($successChunks / ${chunks.length} دفعة) وتم دمج كل المفردات!'
-                : '⚠️ تعذّر الاتصال بـ Gemini API. تأكد من المفتاح أو استخدم خيار النسخ.',
+                : '⚠️ تعذّر الاتصال بـ Gemini API. تأكد من المفتاح.',
           ),
         ),
       );
@@ -2134,12 +2500,16 @@ $chunkSrt''';
                       onPressed: () {
                         setState(() {
                           _apiKey = keyCtrl.text.trim();
-                          _apiModel = modelCtrl.text.trim().isEmpty ? 'gemini-2.5-flash' : modelCtrl.text.trim();
+                          _apiModel = modelCtrl.text.trim().isEmpty
+                              ? 'gemini-2.5-flash'
+                              : modelCtrl.text.trim();
                         });
                         _saveMeta();
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('✅ تم حفظ الإعدادات بنجاح')),
+                          const SnackBar(
+                            content: Text('✅ تم حفظ الإعدادات بنجاح'),
+                          ),
                         );
                       },
                     ),
@@ -2182,9 +2552,13 @@ $chunkSrt''';
     final isEdit = editTarget != null;
     final isPrefill = prefillWord != null && prefillWord.isNotEmpty;
     final ctrl = TextEditingController();
-    final deCtrl = TextEditingController(text: editTarget?.displayForm ?? prefillWord ?? '');
+    final deCtrl = TextEditingController(
+      text: editTarget?.displayForm ?? prefillWord ?? '',
+    );
     final arCtrl = TextEditingController(text: editTarget?.translationAr ?? '');
-    final exDeCtrl = TextEditingController(text: editTarget?.exampleDe ?? prefillExample ?? '');
+    final exDeCtrl = TextEditingController(
+      text: editTarget?.exampleDe ?? prefillExample ?? '',
+    );
     final exArCtrl = TextEditingController(text: editTarget?.exampleAr ?? '');
     final layCtrl = TextEditingController(text: editTarget?.medicalLay ?? '');
     String selectedType = editTarget?.type ?? 'Nomen';
@@ -2195,7 +2569,10 @@ $chunkSrt''';
     if (!['A1', 'A2', 'B1', 'B2', 'C1'].contains(selectedLevel)) {
       selectedLevel = 'B1';
     }
-    bool isMed = editTarget != null ? editTarget.domain == 'medical' : (defaultMedical || (prefillWord != null && _medRx.hasMatch(prefillWord)));
+    bool isMed = editTarget != null
+        ? editTarget.domain == 'medical'
+        : (defaultMedical ||
+            (prefillWord != null && _medRx.hasMatch(prefillWord)));
     bool replaceAll = false;
     String xrayReport = '';
     int modalTab = (isEdit || isPrefill) ? 1 : 0;
@@ -2232,7 +2609,8 @@ $chunkSrt''';
                               showCheckmark: false,
                               label: const Center(child: Text('استيراد JSON')),
                               selected: modalTab == 0,
-                              onSelected: (_) => setModalState(() => modalTab = 0),
+                              onSelected: (_) =>
+                                  setModalState(() => modalTab = 0),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2241,7 +2619,8 @@ $chunkSrt''';
                               showCheckmark: false,
                               label: const Center(child: Text('إضافة يدوية')),
                               selected: modalTab == 1,
-                              onSelected: (_) => setModalState(() => modalTab = 1),
+                              onSelected: (_) =>
+                                  setModalState(() => modalTab = 1),
                             ),
                           ),
                         ],
@@ -2250,7 +2629,11 @@ $chunkSrt''';
                     ] else ...[
                       Text(
                         isEdit ? '✏️ تعديل الكلمة' : '⚡ إضافة سريعة من الترجمة',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kCyan),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: kCyan,
+                        ),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -2260,12 +2643,17 @@ $chunkSrt''';
                           const Expanded(
                             child: Text(
                               '🔍 فحص X-Ray واستيراد JSON',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kCyan),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: kCyan,
+                              ),
                             ),
                           ),
                           TextButton.icon(
                             onPressed: () async {
-                              final data = await Clipboard.getData('text/plain');
+                              final data =
+                                  await Clipboard.getData('text/plain');
                               final pasted = data?.text;
                               if (pasted != null) {
                                 ctrl.text = pasted;
@@ -2282,12 +2670,18 @@ $chunkSrt''';
                         controller: ctrl,
                         maxLines: 5,
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                        ),
                         decoration: InputDecoration(
-                          hintText: '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
+                          hintText:
+                              '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
                           filled: true,
                           fillColor: kBg,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                       SwitchListTile(
@@ -2305,7 +2699,10 @@ $chunkSrt''';
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: kCyan),
                           ),
-                          child: Text(xrayReport, style: const TextStyle(fontSize: 12, color: kGold)),
+                          child: Text(
+                            xrayReport,
+                            style: const TextStyle(fontSize: 12, color: kGold),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 10),
@@ -2317,7 +2714,11 @@ $chunkSrt''';
                               color: kBg,
                               shadowColor: kBorder,
                               onPressed: () {
-                                final res = _analyzeOrImport(ctrl.text, commit: false, replaceExisting: replaceAll);
+                                final res = _analyzeOrImport(
+                                  ctrl.text,
+                                  commit: false,
+                                  replaceExisting: replaceAll,
+                                );
                                 setModalState(() => xrayReport = res);
                               },
                             ),
@@ -2330,9 +2731,15 @@ $chunkSrt''';
                               color: kGreen,
                               shadowColor: kGreenDark,
                               onPressed: () {
-                                final res = _analyzeOrImport(ctrl.text, commit: true, replaceExisting: replaceAll);
+                                final res = _analyzeOrImport(
+                                  ctrl.text,
+                                  commit: true,
+                                  replaceExisting: replaceAll,
+                                );
                                 Navigator.pop(ctx);
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res)));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(res)),
+                                );
                               },
                             ),
                           ),
@@ -2363,18 +2770,43 @@ $chunkSrt''';
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: selectedLevel,
-                              decoration: const InputDecoration(labelText: 'المستوى', filled: true, fillColor: kBg),
-                              items: ['A1', 'A2', 'B1', 'B2', 'C1'].map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
-                              onChanged: (v) => setModalState(() => selectedLevel = v ?? 'B1'),
+                              decoration: const InputDecoration(
+                                labelText: 'المستوى',
+                                filled: true,
+                                fillColor: kBg,
+                              ),
+                              items: ['A1', 'A2', 'B1', 'B2', 'C1']
+                                  .map((l) => DropdownMenuItem(
+                                        value: l,
+                                        child: Text(l),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) => setModalState(
+                                () => selectedLevel = v ?? 'B1',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: selectedType,
-                              decoration: const InputDecoration(labelText: 'التصنيف', filled: true, fillColor: kBg),
-                              items: kWordTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12)))).toList(),
-                              onChanged: (v) => setModalState(() => selectedType = v ?? 'Nomen'),
+                              decoration: const InputDecoration(
+                                labelText: 'التصنيف',
+                                filled: true,
+                                fillColor: kBg,
+                              ),
+                              items: kWordTypes
+                                  .map((t) => DropdownMenuItem(
+                                        value: t,
+                                        child: Text(
+                                          t,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) => setModalState(
+                                () => selectedType = v ?? 'Nomen',
+                              ),
                             ),
                           ),
                         ],
@@ -2432,14 +2864,17 @@ $chunkSrt''';
                               editTarget.translationAr = arCtrl.text.trim();
                               editTarget.type = selectedType;
                               editTarget.level = selectedLevel;
-                              editTarget.domain = isMed ? 'medical' : 'general';
+                              editTarget.domain =
+                                  isMed ? 'medical' : 'general';
                               editTarget.medicalLay = layCtrl.text.trim();
                               editTarget.exampleDe = exDeCtrl.text.trim();
                               editTarget.exampleAr = exArCtrl.text.trim();
                             });
                           } else {
                             final item = VocabItem(
-                              id: DateTime.now().microsecondsSinceEpoch.toString(),
+                              id: DateTime.now()
+                                  .microsecondsSinceEpoch
+                                  .toString(),
                               lemma: de.toLowerCase(),
                               displayForm: de,
                               type: selectedType,
@@ -2492,8 +2927,12 @@ $chunkSrt''';
         items = decoded;
         shadowItems = [];
       } else if (decoded is Map) {
-        items = decoded['vocabulary'] is List ? decoded['vocabulary'] as List : [];
-        shadowItems = decoded['shadowing_sentences'] is List ? decoded['shadowing_sentences'] as List : [];
+        items = decoded['vocabulary'] is List
+            ? decoded['vocabulary'] as List
+            : [];
+        shadowItems = decoded['shadowing_sentences'] is List
+            ? decoded['shadowing_sentences'] as List
+            : [];
       } else {
         items = [];
         shadowItems = [];
@@ -2509,18 +2948,28 @@ $chunkSrt''';
       for (final it in items) {
         if (it is! Map) continue;
         final mapIt = JsonMap.from(it);
-        final lm = (mapIt['lemma'] ?? mapIt['display_form'] ?? '').toString().toLowerCase().trim();
+        final lm = (mapIt['lemma'] ?? mapIt['display_form'] ?? '')
+            .toString()
+            .toLowerCase()
+            .trim();
         if (lm.isEmpty) continue;
         final existingItem = existingMap[lm];
         if (existingItem != null) {
           exist++;
           if (commit) {
             existingItem.occurrences++;
-            if (!existingItem.hasAudio && (int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0) > 0) {
-              if (linkedMediaId.isNotEmpty) existingItem.mediaId = linkedMediaId;
-              if (linkedAudioPath.isNotEmpty) existingItem.audioPath = linkedAudioPath;
-              existingItem.audioStartMs = int.tryParse('${mapIt['audio_start_ms'] ?? 0}') ?? 0;
-              existingItem.audioEndMs = int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0;
+            if (!existingItem.hasAudio &&
+                (int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0) > 0) {
+              if (linkedMediaId.isNotEmpty) {
+                existingItem.mediaId = linkedMediaId;
+              }
+              if (linkedAudioPath.isNotEmpty) {
+                existingItem.audioPath = linkedAudioPath;
+              }
+              existingItem.audioStartMs =
+                  int.tryParse('${mapIt['audio_start_ms'] ?? 0}') ?? 0;
+              existingItem.audioEndMs =
+                  int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0;
             }
           }
         } else {
@@ -2531,10 +2980,12 @@ $chunkSrt''';
             newGen++;
           }
           if (commit) {
-            if ((mapIt['media_id'] ?? '').toString().isEmpty && linkedMediaId.isNotEmpty) {
+            if ((mapIt['media_id'] ?? '').toString().isEmpty &&
+                linkedMediaId.isNotEmpty) {
               mapIt['media_id'] = linkedMediaId;
             }
-            if ((mapIt['audio_path'] ?? '').toString().isEmpty && linkedAudioPath.isNotEmpty) {
+            if ((mapIt['audio_path'] ?? '').toString().isEmpty &&
+                linkedAudioPath.isNotEmpty) {
               mapIt['audio_path'] = linkedAudioPath;
             }
             final entry = VocabItem.fromJson(mapIt..['domain'] = dom);
@@ -2544,23 +2995,29 @@ $chunkSrt''';
         }
       }
 
-      final existingShadowTexts = _shadows.map((s) => s.textDe.toLowerCase()).toSet();
+      final existingShadowTexts =
+          _shadows.map((s) => s.textDe.toLowerCase()).toSet();
       for (final sh in shadowItems) {
         if (sh is! Map) continue;
         final mapSh = JsonMap.from(sh);
-        final txt = (mapSh['text_de'] ?? mapSh['sentence_de'] ?? '').toString().trim();
+        final txt = (mapSh['text_de'] ?? mapSh['sentence_de'] ?? '')
+            .toString()
+            .trim();
         if (txt.isEmpty || existingShadowTexts.contains(txt.toLowerCase())) {
           continue;
         }
         newShadows++;
         if (commit) {
-          if ((mapSh['media_id'] ?? '').toString().isEmpty && linkedMediaId.isNotEmpty) {
+          if ((mapSh['media_id'] ?? '').toString().isEmpty &&
+              linkedMediaId.isNotEmpty) {
             mapSh['media_id'] = linkedMediaId;
           }
-          if ((mapSh['audio_path'] ?? '').toString().isEmpty && linkedAudioPath.isNotEmpty) {
+          if ((mapSh['audio_path'] ?? '').toString().isEmpty &&
+              linkedAudioPath.isNotEmpty) {
             mapSh['audio_path'] = linkedAudioPath;
           }
-          if ((mapSh['media_title'] ?? '').toString().isEmpty && linkedMediaTitle.isNotEmpty) {
+          if ((mapSh['media_title'] ?? '').toString().isEmpty &&
+              linkedMediaTitle.isNotEmpty) {
             mapSh['media_title'] = linkedMediaTitle;
           }
           shadowsToAdd.add(ShadowSentenceItem.fromJson(mapSh));
@@ -2604,7 +3061,9 @@ $chunkSrt''';
   }
 
   VocabList get _trainingPool {
-    var list = _vocab.where((v) => _filterMedicalOnly ? v.domain == 'medical' : true).toList();
+    var list = _vocab
+        .where((v) => _filterMedicalOnly ? v.domain == 'medical' : true)
+        .toList();
     if (_trainingLevelFilter != 'ALL') {
       list = list.where((v) => v.level == _trainingLevelFilter).toList();
     }
@@ -2634,9 +3093,13 @@ $chunkSrt''';
     if (_trainingMode == 1) {
       final idx = _cardIndex % pool.length;
       final current = pool[idx];
-      final correct = current.translationAr.isEmpty ? '—' : current.translationAr;
+      final correct =
+          current.translationAr.isEmpty ? '—' : current.translationAr;
       final distractors = _vocab
-          .where((v) => v.id != current.id && v.translationAr.trim().isNotEmpty && v.translationAr != correct)
+          .where((v) =>
+              v.id != current.id &&
+              v.translationAr.trim().isNotEmpty &&
+              v.translationAr != correct)
           .map((v) => v.translationAr)
           .toSet()
           .toList();
@@ -2675,7 +3138,8 @@ $chunkSrt''';
       _setBotReaction('happy', 'إتقان فوري! (+10 XP)');
     }
     item.intervalDays = nextDays;
-    item.nextReviewMs = DateTime.now().add(Duration(days: nextDays)).millisecondsSinceEpoch;
+    item.nextReviewMs =
+        DateTime.now().add(Duration(days: nextDays)).millisecondsSinceEpoch;
     _addXp(xpGain);
     _saveData();
     setState(() {
@@ -2735,7 +3199,9 @@ $chunkSrt''';
       if (line.contains('-->')) {
         final parts = line.split('-->');
         final st = _parseSrtTimestampToMs(parts[0]);
-        final en = parts.length > 1 ? _parseSrtTimestampToMs(parts[1].split(' ').first) : st + 2500;
+        final en = parts.length > 1
+            ? _parseSrtTimestampToMs(parts[1].split(' ').first)
+            : st + 2500;
         i++;
         final buf = StringBuffer();
         while (i < lines.length && lines[i].trim().isNotEmpty) {
@@ -2755,7 +3221,8 @@ $chunkSrt''';
     }
     if (cues.isNotEmpty) {
       for (int k = 0; k < cues.length - 1; k++) {
-        if (cues[k + 1].startMs > cues[k].startMs && cues[k].endMs > cues[k + 1].startMs) {
+        if (cues[k + 1].startMs > cues[k].startMs &&
+            cues[k].endMs > cues[k + 1].startMs) {
           cues[k].endMs = cues[k + 1].startMs;
         }
       }
@@ -2763,7 +3230,9 @@ $chunkSrt''';
     }
     for (final l in lines) {
       final t = l.trim();
-      if (t.isEmpty || t.toUpperCase() == 'WEBVTT' || RegExp(r'^\d+$').hasMatch(t)) {
+      if (t.isEmpty ||
+          t.toUpperCase() == 'WEBVTT' ||
+          RegExp(r'^\d+$').hasMatch(t)) {
         continue;
       }
       cues.add(TimedCue(index: idx++, startMs: 0, endMs: 0, text: t));
@@ -2832,7 +3301,7 @@ $chunkSrt''';
                     controller: urlCtrl,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
-                      labelText: 'رابط يوتيوب (للرجوع إليه)',
+                      labelText: 'رابط يوتيوب (للمشاهدة والربط)',
                       filled: true,
                       fillColor: kBg,
                     ),
@@ -2858,7 +3327,9 @@ $chunkSrt''';
                       final srt = srtCtrl.text.trim();
                       final item = MediaSourceItem(
                         id: DateTime.now().microsecondsSinceEpoch.toString(),
-                        title: titleCtrl.text.trim().isEmpty ? 'درس ألماني' : titleCtrl.text.trim(),
+                        title: titleCtrl.text.trim().isEmpty
+                            ? 'درس ألماني'
+                            : titleCtrl.text.trim(),
                         url: urlCtrl.text.trim(),
                         srtText: srt,
                         createdAtMs: DateTime.now().millisecondsSinceEpoch,
@@ -2905,7 +3376,8 @@ $chunkSrt''';
   }
 
   void _openShadowingReader(MediaSourceItem media) {
-    final cues = media.cues.isNotEmpty ? media.cues : _parseTimedCues(media.srtText);
+    final cues =
+        media.cues.isNotEmpty ? media.cues : _parseTimedCues(media.srtText);
     int activeIdx = 0;
 
     showModalBottomSheet(
@@ -2919,8 +3391,12 @@ $chunkSrt''';
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final currentCue = cues.isNotEmpty ? cues[activeIdx] : null;
-          final canPlay = currentCue != null && currentCue.hasTiming && media.hasAudioFile;
-          final isSaved = currentCue != null && _shadows.any((s) => s.textDe.toLowerCase() == currentCue.text.toLowerCase());
+          final canPlay =
+              currentCue != null && currentCue.hasTiming && media.hasAudioFile;
+          final isSaved = currentCue != null &&
+              _shadows.any(
+                (s) => s.textDe.toLowerCase() == currentCue.text.toLowerCase(),
+              );
 
           return SafeArea(
             child: Directionality(
@@ -2939,19 +3415,27 @@ $chunkSrt''';
                               '🎧 ${media.title}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kCyan),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: kCyan,
+                              ),
                             ),
                           ),
                           TextButton(
                             onPressed: () {
                               setState(() {
-                                _playbackRate = _playbackRate == 1.0 ? 0.75 : 1.0;
+                                _playbackRate =
+                                    _playbackRate == 1.0 ? 0.75 : 1.0;
                               });
                               setModalState(() {});
                             },
                             child: Text(
                               _playbackRate == 1.0 ? '⚡ 1.0x' : '🐢 0.75x',
-                              style: const TextStyle(color: kGold, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                color: kGold,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           IconButton(
@@ -2970,7 +3454,12 @@ $chunkSrt''';
                       const SizedBox(height: 8),
                       if (currentCue == null)
                         const Expanded(
-                          child: Center(child: Text('لا يوجد نص ترجمة في هذا الدرس.', style: TextStyle(color: Colors.white54))),
+                          child: Center(
+                            child: Text(
+                              'لا يوجد نص ترجمة في هذا الدرس.',
+                              style: TextStyle(color: Colors.white54),
+                            ),
+                          ),
                         )
                       else ...[
                         Container(
@@ -2978,22 +3467,33 @@ $chunkSrt''';
                           decoration: BoxDecoration(
                             color: kCard,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: isSaved ? kGreen : kBorder, width: 1.5),
+                            border: Border.all(
+                              color: isSaved ? kGreen : kBorder,
+                              width: 1.5,
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     'جملة ${activeIdx + 1} / ${cues.length}',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kGold),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: kGold,
+                                    ),
                                   ),
                                   if (currentCue.hasTiming)
                                     Text(
                                       '${_formatSrtTime(currentCue.startMs).substring(0, 8)} ➔ ${_formatSrtTime(currentCue.endMs).substring(0, 8)}',
-                                      style: const TextStyle(fontSize: 11, color: kGreen),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kGreen,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -3003,10 +3503,24 @@ $chunkSrt''';
                                 child: Wrap(
                                   spacing: 6,
                                   runSpacing: 6,
-                                  children: currentCue.text.split(RegExp(r'\s+')).map((rawWord) {
-                                    final cleanWord = rawWord.replaceAll(RegExp(r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$'), '');
+                                  children: currentCue.text
+                                      .split(RegExp(r'\s+'))
+                                      .map((rawWord) {
+                                    final cleanWord = rawWord.replaceAll(
+                                      RegExp(
+                                        r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
+                                      ),
+                                      '',
+                                    );
                                     final exists = cleanWord.isNotEmpty &&
-                                        _vocab.any((v) => v.lemma == cleanWord.toLowerCase() || v.displayForm.toLowerCase().endsWith(' ${cleanWord.toLowerCase()}'));
+                                        _vocab.any((v) =>
+                                            v.lemma ==
+                                                cleanWord.toLowerCase() ||
+                                            v.displayForm
+                                                .toLowerCase()
+                                                .endsWith(
+                                                  ' ${cleanWord.toLowerCase()}',
+                                                ));
                                     return InkWell(
                                       onTap: cleanWord.length < 2
                                           ? null
@@ -3016,21 +3530,35 @@ $chunkSrt''';
                                                 prefillWord: cleanWord,
                                                 prefillExample: currentCue.text,
                                                 prefillMediaId: media.id,
-                                                prefillAudioPath: media.audioPath,
-                                                prefillStartMs: currentCue.startMs,
+                                                prefillAudioPath:
+                                                    media.audioPath,
+                                                prefillStartMs:
+                                                    currentCue.startMs,
                                                 prefillEndMs: currentCue.endMs,
                                               );
                                             },
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: exists ? kGreen.withAlpha(35) : kBg,
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: exists ? kGreen : kBorder),
+                                          color: exists
+                                              ? kGreen.withAlpha(35)
+                                              : kBg,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: exists ? kGreen : kBorder,
+                                          ),
                                         ),
                                         child: Text(
                                           rawWord,
-                                          style: TextStyle(fontSize: 14, color: exists ? kGreen : Colors.white),
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color:
+                                                exists ? kGreen : Colors.white,
+                                          ),
                                         ),
                                       ),
                                     );
@@ -3041,7 +3569,11 @@ $chunkSrt''';
                                 const SizedBox(height: 8),
                                 Text(
                                   currentCue.textAr,
-                                  style: const TextStyle(fontSize: 13, color: kGold, fontWeight: FontWeight.w500),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: kGold,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ],
                               const SizedBox(height: 12),
@@ -3049,14 +3581,18 @@ $chunkSrt''';
                                 children: [
                                   Expanded(
                                     child: DuoButton(
-                                      label: _playingKey == 'cue_${media.id}_$activeIdx' ? 'إيقاف' : 'استماع',
+                                      label: _playingKey ==
+                                              'cue_${media.id}_$activeIdx'
+                                          ? 'إيقاف'
+                                          : 'استماع',
                                       icon: Icons.volume_up,
                                       color: kGreen,
                                       shadowColor: kGreenDark,
                                       onPressed: canPlay
                                           ? () {
                                               _playAudioSegment(
-                                                keyId: 'cue_${media.id}_$activeIdx',
+                                                keyId:
+                                                    'cue_${media.id}_$activeIdx',
                                                 path: media.audioPath,
                                                 startMs: currentCue.startMs,
                                                 endMs: currentCue.endMs,
@@ -3069,11 +3605,17 @@ $chunkSrt''';
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: DuoButton(
-                                      label: isSaved ? '✅ تم الحفظ' : 'حفظ الجملة',
-                                      icon: isSaved ? Icons.check_circle : Icons.bookmark_add,
+                                      label: isSaved
+                                          ? '✅ تم الحفظ'
+                                          : 'حفظ الجملة',
+                                      icon: isSaved
+                                          ? Icons.check_circle
+                                          : Icons.bookmark_add,
                                       color: isSaved ? kGreen : kGold,
-                                      shadowColor: isSaved ? kGreenDark : kGoldDark,
-                                      textColor: isSaved ? Colors.white : Colors.black,
+                                      shadowColor:
+                                          isSaved ? kGreenDark : kGoldDark,
+                                      textColor:
+                                          isSaved ? Colors.white : Colors.black,
                                       onPressed: () {
                                         _saveCueAsShadow(media, currentCue);
                                         setModalState(() {});
@@ -3084,14 +3626,21 @@ $chunkSrt''';
                               ),
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   OutlinedButton(
-                                    onPressed: activeIdx > 0 ? () => setModalState(() => activeIdx--) : null,
+                                    onPressed: activeIdx > 0
+                                        ? () =>
+                                            setModalState(() => activeIdx--)
+                                        : null,
                                     child: const Text('السابق'),
                                   ),
                                   OutlinedButton(
-                                    onPressed: activeIdx < cues.length - 1 ? () => setModalState(() => activeIdx++) : null,
+                                    onPressed: activeIdx < cues.length - 1
+                                        ? () =>
+                                            setModalState(() => activeIdx++)
+                                        : null,
                                     child: const Text('التالي'),
                                   ),
                                 ],
@@ -3107,17 +3656,31 @@ $chunkSrt''';
                               final isCurrent = idx == activeIdx;
                               return ListTile(
                                 dense: true,
-                                tileColor: isCurrent ? kCyan.withAlpha(25) : null,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                tileColor: isCurrent
+                                    ? kCyan.withAlpha(25)
+                                    : null,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                                 title: Text(
                                   cues[idx].text,
                                   textDirection: TextDirection.ltr,
-                                  style: TextStyle(fontSize: 12, color: isCurrent ? kCyan : Colors.white70),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isCurrent ? kCyan : Colors.white70,
+                                  ),
                                 ),
                                 subtitle: cues[idx].textAr.isNotEmpty
-                                    ? Text(cues[idx].textAr, style: const TextStyle(fontSize: 11, color: kGold))
+                                    ? Text(
+                                        cues[idx].textAr,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: kGold,
+                                        ),
+                                      )
                                     : null,
-                                onTap: () => setModalState(() => activeIdx = idx),
+                                onTap: () =>
+                                    setModalState(() => activeIdx = idx),
                               );
                             },
                           ),
@@ -3145,24 +3708,27 @@ $chunkSrt''';
         if (!mounted) return;
         setState(() => _shadowCountdownSec = durSec);
         _shadowCountdownTimer?.cancel();
-        _shadowCountdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-          if (!mounted) {
-            t.cancel();
-            return;
-          }
-          if (_shadowCountdownSec <= 1) {
-            t.cancel();
-            setState(() => _shadowCountdownSec = 0);
-            if (_shadowAutoLoop && _shadows.isNotEmpty) {
-              final cur = _shadows[_shadowIdx % _shadows.length];
-              if (cur.id == s.id) {
-                _startShadowPlaybackWithCountdown(cur);
-              }
+        _shadowCountdownTimer = Timer.periodic(
+          const Duration(seconds: 1),
+          (t) {
+            if (!mounted) {
+              t.cancel();
+              return;
             }
-          } else {
-            setState(() => _shadowCountdownSec--);
-          }
-        });
+            if (_shadowCountdownSec <= 1) {
+              t.cancel();
+              setState(() => _shadowCountdownSec = 0);
+              if (_shadowAutoLoop && _shadows.isNotEmpty) {
+                final cur = _shadows[_shadowIdx % _shadows.length];
+                if (cur.id == s.id) {
+                  _startShadowPlaybackWithCountdown(cur);
+                }
+              }
+            } else {
+              setState(() => _shadowCountdownSec--);
+            }
+          },
+        );
       },
     );
   }
@@ -3173,7 +3739,8 @@ $chunkSrt''';
     final days = rating == 0 ? 1 : (rating == 1 ? 3 : max(5, (s.reps + 1) * 3));
     setState(() {
       s.reps = rating == 0 ? max(0, s.reps - 1) : s.reps + 1;
-      s.nextReviewMs = DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
+      s.nextReviewMs =
+          DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
       _shadowIdx = (_shadowIdx + 1) % max(1, _shadows.length);
       _shadowCountdownSec = 0;
     });
@@ -3238,7 +3805,10 @@ $chunkSrt''';
             decoration: BoxDecoration(
               color: kCard,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _shadowCountdownSec > 0 ? kGold : kBorder, width: 2),
+              border: Border.all(
+                color: _shadowCountdownSec > 0 ? kGold : kBorder,
+                width: 2,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3248,19 +3818,39 @@ $chunkSrt''';
                   children: [
                     Text(
                       'جملة ${(_shadowIdx % _shadows.length) + 1} / ${_shadows.length}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kCyan),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: kCyan,
+                      ),
                     ),
                     if (_shadowCountdownSec > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: kGold.withAlpha(40), borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kGold.withAlpha(40),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Text(
                           '🎙️ دورك ردّد الآن: $_shadowCountdownSec ث',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kGold),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: kGold,
+                          ),
                         ),
                       )
                     else
-                      Text('تكرارات: ${s.reps}', style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                      Text(
+                        'تكرارات: ${s.reps}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white54,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -3269,7 +3859,11 @@ $chunkSrt''';
                     s.textDe,
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   )
                 else
                   const Text(
@@ -3287,22 +3881,35 @@ $chunkSrt''';
                 ],
                 const SizedBox(height: 16),
                 DuoButton(
-                  label: isPlaying ? 'إيقاف الصوت' : (s.hasAudio ? 'استماع وترديد (Shadowing)' : 'بلا ملف صوتي'),
+                  label: isPlaying
+                      ? 'إيقاف الصوت'
+                      : (s.hasAudio
+                          ? 'استماع وترديد (Shadowing)'
+                          : 'بلا ملف صوتي'),
                   icon: isPlaying ? Icons.stop : Icons.volume_up,
                   color: isPlaying ? kRed : kGreen,
                   shadowColor: isPlaying ? kRedDark : kGreenDark,
-                  onPressed: s.hasAudio ? () => _startShadowPlaybackWithCountdown(s) : null,
+                  onPressed: s.hasAudio
+                      ? () => _startShadowPlaybackWithCountdown(s)
+                      : null,
                 ),
                 if (s.hasAudio) ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                    decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(10)),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: kBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: Column(
                       children: [
                         Text(
                           'ضبط دقيق: ${(s.startMs / 1000).toStringAsFixed(1)}s ➔ ${(s.endMs / 1000).toStringAsFixed(1)}s',
-                          style: const TextStyle(fontSize: 11, color: Colors.white60),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white60,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -3310,35 +3917,52 @@ $chunkSrt''';
                           children: [
                             TextButton(
                               onPressed: () {
-                                setState(() => s.startMs = max(0, s.startMs - 100));
+                                setState(
+                                    () => s.startMs = max(0, s.startMs - 100));
                                 LocalStore.saveShadows(_shadows);
                               },
-                              child: const Text('-0.1s', style: TextStyle(fontSize: 10, color: kCyan)),
+                              child: const Text(
+                                '-0.1s',
+                                style: TextStyle(fontSize: 10, color: kCyan),
+                              ),
                             ),
                             TextButton(
                               onPressed: () {
                                 setState(() {
-                                  if (s.startMs + 100 < s.endMs) s.startMs += 100;
+                                  if (s.startMs + 100 < s.endMs) {
+                                    s.startMs += 100;
+                                  }
                                 });
                                 LocalStore.saveShadows(_shadows);
                               },
-                              child: const Text('+0.1s', style: TextStyle(fontSize: 10, color: kCyan)),
+                              child: const Text(
+                                '+0.1s',
+                                style: TextStyle(fontSize: 10, color: kCyan),
+                              ),
                             ),
                             TextButton(
                               onPressed: () {
                                 setState(() {
-                                  if (s.endMs - 100 > s.startMs) s.endMs -= 100;
+                                  if (s.endMs - 100 > s.startMs) {
+                                    s.endMs -= 100;
+                                  }
                                 });
                                 LocalStore.saveShadows(_shadows);
                               },
-                              child: const Text('-0.1s ن', style: TextStyle(fontSize: 10, color: kGold)),
+                              child: const Text(
+                                '-0.1s ن',
+                                style: TextStyle(fontSize: 10, color: kGold),
+                              ),
                             ),
                             TextButton(
                               onPressed: () {
                                 setState(() => s.endMs += 100);
                                 LocalStore.saveShadows(_shadows);
                               },
-                              child: const Text('+0.1s ن', style: TextStyle(fontSize: 10, color: kGold)),
+                              child: const Text(
+                                '+0.1s ن',
+                                style: TextStyle(fontSize: 10, color: kGold),
+                              ),
                             ),
                           ],
                         ),
@@ -3416,7 +4040,12 @@ $chunkSrt''';
           child: _shadowTrainMode
               ? _buildShadowTrainerView()
               : (_shadows.isEmpty
-                  ? const Center(child: Text('🎧 لا توجد جمل محفوظة بعد', style: TextStyle(color: Colors.white54)))
+                  ? const Center(
+                      child: Text(
+                        '🎧 لا توجد جمل محفوظة بعد',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       itemCount: _shadows.length,
@@ -3437,21 +4066,36 @@ $chunkSrt''';
                               Text(
                                 s.textDe,
                                 textDirection: TextDirection.ltr,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
                               if (s.textAr.isNotEmpty) ...[
                                 const SizedBox(height: 4),
-                                Text(s.textAr, style: const TextStyle(fontSize: 12, color: kGold)),
+                                Text(
+                                  s.textAr,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: kGold,
+                                  ),
+                                ),
                               ],
                               const SizedBox(height: 10),
                               Row(
                                 children: [
                                   Expanded(
                                     child: DuoButton(
-                                      label: isPlaying ? 'إيقاف' : (s.hasAudio ? 'استماع' : 'بلا صوت'),
-                                      icon: isPlaying ? Icons.stop : Icons.volume_up,
+                                      label: isPlaying
+                                          ? 'إيقاف'
+                                          : (s.hasAudio ? 'استماع' : 'بلا صوت'),
+                                      icon: isPlaying
+                                          ? Icons.stop
+                                          : Icons.volume_up,
                                       color: isPlaying ? kRed : kGreen,
-                                      shadowColor: isPlaying ? kRedDark : kGreenDark,
+                                      shadowColor:
+                                          isPlaying ? kRedDark : kGreenDark,
                                       verticalPadding: 7,
                                       fontSize: 11,
                                       onPressed: s.hasAudio
@@ -3472,10 +4116,17 @@ $chunkSrt''';
                                         _shadowTrainMode = true;
                                       });
                                     },
-                                    child: const Text('تدرّب', style: TextStyle(fontSize: 11)),
+                                    child: const Text(
+                                      'تدرّب',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline, size: 18, color: kRed),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: kRed,
+                                    ),
                                     onPressed: () {
                                       setState(() => _shadows.remove(s));
                                       LocalStore.saveShadows(_shadows);
@@ -3494,6 +4145,11 @@ $chunkSrt''';
   }
 
   Widget _buildMediaTab() {
+    if (_mediaSubTab == 0 && _webCtrl == null && !_webError) {
+      _ensureWebViewInit();
+    }
+    final ctrl = _webCtrl;
+
     return Column(
       children: [
         Padding(
@@ -3503,7 +4159,28 @@ $chunkSrt''';
               Expanded(
                 child: ChoiceChip(
                   showCheckmark: false,
-                  label: Center(child: Text('الدروس والسكربت (${_mediaList.length})', style: const TextStyle(fontSize: 11))),
+                  label: const Center(
+                    child: Text('يوتيوب', style: TextStyle(fontSize: 11)),
+                  ),
+                  selected: _mediaSubTab == 0,
+                  onSelected: (_) {
+                    setState(() {
+                      _mediaSubTab = 0;
+                      _ensureWebViewInit();
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  label: Center(
+                    child: Text(
+                      'الدروس (${_mediaList.length})',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
                   selected: _mediaSubTab == 1,
                   onSelected: (_) => setState(() => _mediaSubTab = 1),
                 ),
@@ -3512,7 +4189,12 @@ $chunkSrt''';
               Expanded(
                 child: ChoiceChip(
                   showCheckmark: false,
-                  label: Center(child: Text('شادوينغ (${_shadows.length})', style: const TextStyle(fontSize: 11))),
+                  label: Center(
+                    child: Text(
+                      'شادوينغ (${_shadows.length})',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
                   selected: _mediaSubTab == 2,
                   onSelected: (_) => setState(() => _mediaSubTab = 2),
                 ),
@@ -3527,14 +4209,172 @@ $chunkSrt''';
             ],
           ),
         ),
-        if (_mediaSubTab == 2)
+        if (_mediaSubTab == 0) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'رجوع',
+                  icon: const Icon(Icons.arrow_back, size: 19),
+                  onPressed: ctrl == null
+                      ? null
+                      : () async {
+                          if (await ctrl.canGoBack()) {
+                            await ctrl.goBack();
+                          }
+                        },
+                ),
+                Expanded(
+                  child: DuoButton(
+                    label: _aiOverlayEnabled ? 'ترجمة AI: ON' : 'ترجمة AI فوق الفيديو',
+                    icon: Icons.subtitles,
+                    color: _aiOverlayEnabled ? kPurple : kCard,
+                    shadowColor: _aiOverlayEnabled ? kPurpleDark : kBorder,
+                    verticalPadding: 8,
+                    fontSize: 10.5,
+                    onPressed: ctrl == null
+                        ? null
+                        : () {
+                            setState(() {
+                              _aiOverlayEnabled = !_aiOverlayEnabled;
+                              if (!_aiOverlayEnabled) {
+                                _liveAiDe = '';
+                                _liveAiAr = '';
+                              } else if (_liveAiDe.isEmpty) {
+                                _liveAiDe =
+                                    '▶️ شغّل الفيديو لمزامنة ترجمة AI المحفوظة...';
+                              }
+                            });
+                            ctrl.runJavaScript(_jsInterceptor);
+                          },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: DuoButton(
+                    label: _webExtracting ? 'يسحب...' : 'سحب السكربت',
+                    icon: Icons.download,
+                    color: kGreen,
+                    shadowColor: kGreenDark,
+                    verticalPadding: 8,
+                    fontSize: 10.5,
+                    onPressed: (_webExtracting || ctrl == null)
+                        ? null
+                        : _extractCaptionsFromWebView,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_aiOverlayEnabled)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: kPurple, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Wrap(
+                            spacing: 4,
+                            runSpacing: 2,
+                            children:
+                                (_liveAiDe.isEmpty ? '—' : _liveAiDe)
+                                    .split(RegExp(r'\s+'))
+                                    .map((w) {
+                              final clean = w.replaceAll(
+                                RegExp(
+                                  r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
+                                ),
+                                '',
+                              );
+                              return InkWell(
+                                onTap: clean.length < 2
+                                    ? null
+                                    : () => _openImportDialog(
+                                          prefillWord: clean,
+                                          prefillExample: _liveAiDe,
+                                        ),
+                                child: Text(
+                                  '$w ',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        padding: EdgeInsets.zero,
+                        tooltip:
+                            _aiOverlayHideAr ? 'إظهار العربي' : 'إخفاء العربي',
+                        icon: Icon(
+                          _aiOverlayHideAr
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          size: 18,
+                          color: kGold,
+                        ),
+                        onPressed: () => setState(
+                          () => _aiOverlayHideAr = !_aiOverlayHideAr,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!_aiOverlayHideAr && _liveAiAr.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _liveAiAr,
+                      style: const TextStyle(fontSize: 12.5, color: kGold),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          Expanded(
+            child: ctrl != null
+                ? WebViewWidget(controller: ctrl)
+                : Center(
+                    child: DuoButton(
+                      label: 'إعادة تشغيل متصفح يوتيوب',
+                      color: kCyan,
+                      shadowColor: kCyanDark,
+                      textColor: Colors.black,
+                      onPressed: () {
+                        setState(() {
+                          _webError = false;
+                          _ensureWebViewInit();
+                        });
+                      },
+                    ),
+                  ),
+          ),
+        ] else if (_mediaSubTab == 2)
           Expanded(child: _buildSavedShadowsSection())
         else
           Expanded(
             child: _mediaList.isEmpty
                 ? const Center(
                     child: Text(
-                      '📚 لا توجد دروس مضافة بعد\nاضغط + لإضافة درس أو لصق نص SRT',
+                      '📚 لا توجد دروس مضافة بعد\nافتح تبويب يوتيوب واسحب السكربت أو اضغط +',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white54),
                     ),
@@ -3551,7 +4391,10 @@ $chunkSrt''';
                         decoration: BoxDecoration(
                           color: kCard,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: hasAudio ? kGreen.withAlpha(120) : kBorder, width: 1.2),
+                          border: Border.all(
+                            color: hasAudio ? kGreen.withAlpha(120) : kBorder,
+                            width: 1.2,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3561,18 +4404,31 @@ $chunkSrt''';
                                 Expanded(
                                   child: Text(
                                     m.title,
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: hasAudio ? kGreen.withAlpha(35) : kBg,
+                                    color: hasAudio
+                                        ? kGreen.withAlpha(35)
+                                        : kBg,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     hasAudio ? '🔊 صوت متصل' : '🔇 بلا صوت',
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: hasAudio ? kGreen : Colors.white54),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: hasAudio ? kGreen : Colors.white54,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -3589,9 +4445,15 @@ $chunkSrt''';
                                     verticalPadding: 8,
                                     fontSize: 10.5,
                                     onPressed: () {
-                                      Clipboard.setData(ClipboardData(text: m.url));
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('✅ تم نسخ رابط الفيديو للحافظة لتنزيله عبر أي تطبيق!')),
+                                      Clipboard.setData(
+                                          ClipboardData(text: m.url));
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            '✅ تم نسخ رابط الفيديو للحافظة!',
+                                          ),
+                                        ),
                                       );
                                     },
                                   ),
@@ -3615,13 +4477,17 @@ $chunkSrt''';
                               children: [
                                 Expanded(
                                   child: DuoButton(
-                                    label: 'ترجمة السكربت (ثنائية عبر AI)',
+                                    label: m.hasAiTranslation
+                                        ? '✅ مترجم (إعادة ترجمة)'
+                                        : 'ترجمة السكربت (AI)',
                                     icon: Icons.g_translate,
                                     color: kPurple,
                                     shadowColor: kPurpleDark,
                                     verticalPadding: 8,
                                     fontSize: 10.5,
-                                    onPressed: () => _translateScriptViaGemini(m),
+                                    onPressed: _apiBusy
+                                        ? null
+                                        : () => _translateScriptViaGemini(m),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -3634,7 +4500,9 @@ $chunkSrt''';
                                     textColor: Colors.black,
                                     verticalPadding: 8,
                                     fontSize: 10.5,
-                                    onPressed: () => _analyzeViaGeminiApi(m),
+                                    onPressed: _apiBusy
+                                        ? null
+                                        : () => _analyzeViaGeminiApi(m),
                                   ),
                                 ),
                               ],
@@ -3642,20 +4510,39 @@ $chunkSrt''';
                             const SizedBox(height: 8),
                             Row(
                               children: [
+                                if (m.url.isNotEmpty) ...[
+                                  Expanded(
+                                    child: DuoButton(
+                                      label: 'مشاهدة بترجمة AI 🎬',
+                                      icon: Icons.ondemand_video,
+                                      color: kGold,
+                                      shadowColor: kGoldDark,
+                                      textColor: Colors.black,
+                                      verticalPadding: 9,
+                                      fontSize: 11,
+                                      onPressed: () =>
+                                          _openLessonInYoutubeWithAi(m),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
                                 Expanded(
                                   child: DuoButton(
-                                    label: 'قارئ السكربت وحفظ الجمل',
+                                    label: 'قارئ السكربت 🎧',
                                     icon: Icons.headphones,
                                     color: kGreen,
                                     shadowColor: kGreenDark,
                                     verticalPadding: 9,
-                                    fontSize: 11.5,
+                                    fontSize: 11,
                                     onPressed: () => _openShadowingReader(m),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 18, color: kRed),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                    color: kRed,
+                                  ),
                                   onPressed: () {
                                     setState(() => _mediaList.remove(m));
                                     LocalStore.saveMedia(_mediaList);
@@ -3671,15 +4558,6 @@ $chunkSrt''';
           ),
       ],
     );
-  }
-
-  String _rankForXp(int xp) {
-    if (xp >= 2200) return 'S-Rank • Shadow Monarch (King of Kings)';
-    if (xp >= 1400) return 'A-Rank • Necromancer';
-    if (xp >= 800) return 'B-Rank • High Hunter';
-    if (xp >= 400) return 'C-Rank • Shadow Assassin';
-    if (xp >= 150) return 'D-Rank • System Trial';
-    return 'E-Rank • The Weakest Hunter';
   }
 
   void _launchTrainingFromNode({required String level, bool medical = false}) {
@@ -3713,7 +4591,9 @@ $chunkSrt''';
     for (int i = 0; i < nodes.length; i++) {
       final isMed = nodes[i]['medical'] as bool;
       final key = nodes[i]['key'] as String;
-      final list = isMed ? _vocab.where((v) => v.domain == 'medical') : _vocab.where((v) => v.domain != 'medical' && v.level == key);
+      final list = isMed
+          ? _vocab.where((v) => v.domain == 'medical')
+          : _vocab.where((v) => v.domain != 'medical' && v.level == key);
       if (list.any((v) => v.isDue)) {
         activeNodeIdx = i;
         break;
@@ -3738,7 +4618,11 @@ $chunkSrt''';
         const Center(
           child: Text(
             '🔮 مسار مستويات الصيّاد • اضغط للمراجعة والتدريب',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Colors.white70,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -3761,12 +4645,22 @@ $chunkSrt''';
     required double alignX,
     required bool isActive,
   }) {
-    final items = isMedical ? _vocab.where((v) => v.domain == 'medical').toList() : _vocab.where((v) => v.domain != 'medical' && v.level == keyName).toList();
+    final items = isMedical
+        ? _vocab.where((v) => v.domain == 'medical').toList()
+        : _vocab
+            .where((v) => v.domain != 'medical' && v.level == keyName)
+            .toList();
     final mastered = items.where((v) => v.isMastered).length;
     final due = items.where((v) => v.isDue).length;
     final ratio = items.isEmpty ? 0.0 : mastered / items.length;
-    final nodeColor = isMedical ? kPurple : (isActive ? kGreen : (items.isNotEmpty ? kCyan : const Color(0xFF1E2B38)));
-    final shadowColor = isMedical ? kPurpleDark : (isActive ? kGreenDark : (items.isNotEmpty ? kCyanDark : kBg));
+    final nodeColor = isMedical
+        ? kPurple
+        : (isActive
+            ? kGreen
+            : (items.isNotEmpty ? kCyan : const Color(0xFF1E2B38)));
+    final shadowColor = isMedical
+        ? kPurpleDark
+        : (isActive ? kGreenDark : (items.isNotEmpty ? kCyanDark : kBg));
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -3786,16 +4680,29 @@ $chunkSrt''';
                 if (isActive)
                   Container(
                     margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: kCard,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: kGreen, width: 1.2),
                     ),
-                    child: const Text('المستوى النشط', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kGreen)),
+                    child: const Text(
+                      'المستوى النشط',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: kGreen,
+                      ),
+                    ),
                   ),
                 GestureDetector(
-                  onTap: () => _launchTrainingFromNode(level: isMedical ? 'ALL' : keyName, medical: isMedical),
+                  onTap: () => _launchTrainingFromNode(
+                    level: isMedical ? 'ALL' : keyName,
+                    medical: isMedical,
+                  ),
                   child: SizedBox(
                     width: 76,
                     height: 76,
@@ -3809,7 +4716,8 @@ $chunkSrt''';
                             value: ratio,
                             strokeWidth: 5,
                             backgroundColor: kBorder,
-                            valueColor: AlwaysStoppedAnimation<Color>(nodeColor),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(nodeColor),
                           ),
                         ),
                         Container(
@@ -3818,12 +4726,18 @@ $chunkSrt''';
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: nodeColor,
-                            border: Border(bottom: BorderSide(color: shadowColor, width: 4)),
+                            border: Border(
+                              bottom: BorderSide(color: shadowColor, width: 4),
+                            ),
                           ),
                           child: Center(
                             child: Text(
                               isMedical ? '🩺' : keyName,
-                              style: TextStyle(fontSize: isMedical ? 22 : 18, fontWeight: FontWeight.w900, color: Colors.white),
+                              style: TextStyle(
+                                fontSize: isMedical ? 22 : 18,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -3832,8 +4746,18 @@ $chunkSrt''';
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-                Text('${items.length} مفردة • مستحق $due', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  '${items.length} مفردة • مستحق $due',
+                  style: const TextStyle(fontSize: 10, color: Colors.white54),
+                ),
               ],
             ),
           ],
@@ -3853,9 +4777,20 @@ $chunkSrt''';
         ),
         child: Column(
           children: [
-            Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: color)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: Colors.white54)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 9.5, color: Colors.white54),
+            ),
           ],
         ),
       ),
@@ -3869,7 +4804,11 @@ $chunkSrt''';
         item.displayForm,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.white),
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+        ),
       );
     }
     final artColor = art == 'der' ? kCyan : (art == 'die' ? kPink : kGreen);
@@ -3879,8 +4818,22 @@ $chunkSrt''';
         textAlign: TextAlign.center,
         text: TextSpan(
           children: [
-            TextSpan(text: '$art ', style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w900, color: artColor)),
-            TextSpan(text: item.nounWithoutArticle, style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.white)),
+            TextSpan(
+              text: '$art ',
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w900,
+                color: artColor,
+              ),
+            ),
+            TextSpan(
+              text: item.nounWithoutArticle,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
       ),
@@ -3889,7 +4842,8 @@ $chunkSrt''';
 
   Widget _buildTrainingTab() {
     final pool = _trainingPool;
-    final progress = pool.isEmpty ? 0.0 : ((_cardIndex % pool.length) + 1) / pool.length;
+    final progress =
+        pool.isEmpty ? 0.0 : ((_cardIndex % pool.length) + 1) / pool.length;
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -4096,11 +5050,21 @@ $chunkSrt''';
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Text(
                           '${item.level} • ${item.type}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kCyan),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: kCyan,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -4112,14 +5076,21 @@ $chunkSrt''';
                         Text(
                           item.translationAr.isEmpty ? '—' : item.translationAr,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kGold),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: kGold,
+                          ),
                         ),
                         if (item.medicalLay.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
                             '🩺 ↔ ${item.medicalLay}',
                             textDirection: TextDirection.ltr,
-                            style: const TextStyle(fontSize: 13, color: kPurple),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: kPurple,
+                            ),
                           ),
                         ],
                         if (item.exampleDe.isNotEmpty) ...[
@@ -4127,21 +5098,30 @@ $chunkSrt''';
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(
+                              color: kBg,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: Column(
                               children: [
                                 Text(
                                   item.exampleDe,
                                   textDirection: TextDirection.ltr,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 13, color: Colors.white),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white,
+                                  ),
                                 ),
                                 if (item.exampleAr.isNotEmpty) ...[
                                   const SizedBox(height: 4),
                                   Text(
                                     item.exampleAr,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 11.5, color: Colors.white60),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Colors.white60,
+                                    ),
                                   ),
                                 ],
                               ],
@@ -4154,9 +5134,12 @@ $chunkSrt''';
                                 Expanded(
                                   child: DuoButton(
                                     label: isPlaying ? 'إيقاف' : 'صوت أصلي',
-                                    icon: isPlaying ? Icons.stop : Icons.volume_up,
+                                    icon: isPlaying
+                                        ? Icons.stop
+                                        : Icons.volume_up,
                                     color: isPlaying ? kRed : kGreen,
-                                    shadowColor: isPlaying ? kRedDark : kGreenDark,
+                                    shadowColor:
+                                        isPlaying ? kRedDark : kGreenDark,
                                     verticalPadding: 8,
                                     fontSize: 11.5,
                                     onPressed: () => _playAudioSegment(
@@ -4178,7 +5161,8 @@ $chunkSrt''';
                                   textColor: Colors.black,
                                   verticalPadding: 8,
                                   fontSize: 11.5,
-                                  onPressed: () => _saveVocabExampleAsShadow(item),
+                                  onPressed: () =>
+                                      _saveVocabExampleAsShadow(item),
                                 ),
                               ),
                             ],
@@ -4186,7 +5170,10 @@ $chunkSrt''';
                         ],
                       ] else ...[
                         const SizedBox(height: 28),
-                        const Text('اضغط لإظهار المعنى', style: TextStyle(fontSize: 12, color: Colors.white38)),
+                        const Text(
+                          'اضغط لإظهار المعنى',
+                          style: TextStyle(fontSize: 12, color: Colors.white38),
+                        ),
                       ],
                     ],
                   ),
@@ -4250,8 +5237,16 @@ $chunkSrt''';
           for (final opt in _quizOptions) ...[
             DuoButton(
               label: opt,
-              color: _selectedAnswer == null ? kCard : (opt == correct ? kGreen : (opt == _selectedAnswer ? kRed : kCard)),
-              shadowColor: _selectedAnswer == null ? kBorder : (opt == correct ? kGreenDark : (opt == _selectedAnswer ? kRedDark : kBorder)),
+              color: _selectedAnswer == null
+                  ? kCard
+                  : (opt == correct
+                      ? kGreen
+                      : (opt == _selectedAnswer ? kRed : kCard)),
+              shadowColor: _selectedAnswer == null
+                  ? kBorder
+                  : (opt == correct
+                      ? kGreenDark
+                      : (opt == _selectedAnswer ? kRedDark : kBorder)),
               onPressed: _selectedAnswer != null
                   ? null
                   : () {
@@ -4307,10 +5302,17 @@ $chunkSrt''';
                 item.nounWithoutArticle,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 6),
-              Text(item.translationAr, style: const TextStyle(fontSize: 15, color: kGold)),
+              Text(
+                item.translationAr,
+                style: const TextStyle(fontSize: 15, color: kGold),
+              ),
             ],
           ),
         ),
@@ -4350,7 +5352,10 @@ $chunkSrt''';
                             _addXp(5);
                             _setBotReaction('happy', 'أداة صحيحة! (+5 XP)');
                           } else {
-                            _setBotReaction('oops', 'الأداة الصحيحة هي: $correct');
+                            _setBotReaction(
+                              'oops',
+                              'الأداة الصحيحة هي: $correct',
+                            );
                           }
                         },
                 ),
@@ -4387,7 +5392,11 @@ $chunkSrt''';
         if (_wrongPairNote != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(_wrongPairNote!, textAlign: TextAlign.center, style: const TextStyle(color: kRed, fontSize: 12)),
+            child: Text(
+              _wrongPairNote!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kRed, fontSize: 12),
+            ),
           ),
         Expanded(
           child: Row(
@@ -4401,8 +5410,11 @@ $chunkSrt''';
                       padding: const EdgeInsets.only(bottom: 8),
                       child: DuoButton(
                         label: v.displayForm,
-                        color: done ? kGreen.withAlpha(50) : (picked ? kCyan : kCard),
-                        shadowColor: done ? kBg : (picked ? kCyanDark : kBorder),
+                        color: done
+                            ? kGreen.withAlpha(50)
+                            : (picked ? kCyan : kCard),
+                        shadowColor:
+                            done ? kBg : (picked ? kCyanDark : kBorder),
                         onPressed: done
                             ? null
                             : () {
@@ -4427,8 +5439,11 @@ $chunkSrt''';
                       padding: const EdgeInsets.only(bottom: 8),
                       child: DuoButton(
                         label: v.translationAr,
-                        color: done ? kGreen.withAlpha(50) : (picked ? kGold : kCard),
-                        shadowColor: done ? kBg : (picked ? kGoldDark : kBorder),
+                        color: done
+                            ? kGreen.withAlpha(50)
+                            : (picked ? kGold : kCard),
+                        shadowColor:
+                            done ? kBg : (picked ? kGoldDark : kBorder),
                         textColor: picked ? Colors.black : Colors.white,
                         onPressed: done
                             ? null
@@ -4461,11 +5476,14 @@ $chunkSrt''';
   Widget _buildVocabList({required bool medicalOnly}) {
     final q = (medicalOnly ? _medSearch : _searchQuery).toLowerCase();
     final filtered = _vocab.where((v) {
-      final domOk = medicalOnly ? v.domain == 'medical' : v.domain != 'medical';
+      final domOk =
+          medicalOnly ? v.domain == 'medical' : v.domain != 'medical';
       final lvlOk = _levelFilter == 'ALL' || v.level == _levelFilter;
       final typeOk = _typeFilter == 'ALL' || v.type == _typeFilter;
       final dueOk = !_dueOnlyFilter || v.isDue;
-      final qOk = q.isEmpty || v.displayForm.toLowerCase().contains(q) || v.translationAr.toLowerCase().contains(q);
+      final qOk = q.isEmpty ||
+          v.displayForm.toLowerCase().contains(q) ||
+          v.translationAr.toLowerCase().contains(q);
       return domOk && lvlOk && typeOk && dueOk && qOk;
     }).toList();
 
@@ -4477,13 +5495,20 @@ $chunkSrt''';
             children: [
               Expanded(
                 child: TextField(
-                  onChanged: (val) => setState(() => medicalOnly ? _medSearch = val : _searchQuery = val),
+                  onChanged: (val) => setState(
+                    () => medicalOnly ? _medSearch = val : _searchQuery = val,
+                  ),
                   decoration: InputDecoration(
-                    hintText: medicalOnly ? 'بحث في المصطلحات الطبية FSP...' : 'بحث في البنك العام...',
+                    hintText: medicalOnly
+                        ? 'بحث في المصطلحات الطبية FSP...'
+                        : 'بحث في البنك العام...',
                     prefixIcon: const Icon(Icons.search, size: 20),
                     filled: true,
                     fillColor: kCard,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
@@ -4535,7 +5560,9 @@ $chunkSrt''';
           child: filtered.isEmpty
               ? Center(
                   child: Text(
-                    medicalOnly ? '🩺 لا توجد مصطلحات طبية مطابقة' : '📚 لا توجد كلمات مطابقة',
+                    medicalOnly
+                        ? '🩺 لا توجد مصطلحات طبية مطابقة'
+                        : '📚 لا توجد كلمات مطابقة',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white54),
                   ),
@@ -4552,7 +5579,11 @@ $chunkSrt''';
                       decoration: BoxDecoration(
                         color: kCard,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: medicalOnly ? kPurple.withAlpha(80) : kBorder, width: 1.2),
+                        border: Border.all(
+                          color:
+                              medicalOnly ? kPurple.withAlpha(80) : kBorder,
+                          width: 1.2,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4560,19 +5591,38 @@ $chunkSrt''';
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(6)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kBg,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
                                 child: Text(
                                   '${v.level} • ${v.type}',
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kCyan),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: kCyan,
+                                  ),
                                 ),
                               ),
                               if (v.isDue) ...[
                                 const SizedBox(width: 6),
-                                const Text('⏰ مستحق', style: TextStyle(fontSize: 10, color: kGold)),
+                                const Text(
+                                  '⏰ مستحق',
+                                  style: TextStyle(fontSize: 10, color: kGold),
+                                ),
                               ],
                               const Spacer(),
-                              Text('🔁 ×${v.occurrences}', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                              Text(
+                                '🔁 ×${v.occurrences}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.white54,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -4583,7 +5633,11 @@ $chunkSrt''';
                           const SizedBox(height: 3),
                           Text(
                             v.translationAr.isEmpty ? '—' : v.translationAr,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kGold),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: kGold,
+                            ),
                           ),
                           if (v.medicalLay.isNotEmpty) ...[
                             const SizedBox(height: 3),
@@ -4592,7 +5646,10 @@ $chunkSrt''';
                               child: Text(
                                 '🩺 ↔ ${v.medicalLay}',
                                 textDirection: TextDirection.ltr,
-                                style: const TextStyle(fontSize: 11, color: kPurple),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: kPurple,
+                                ),
                               ),
                             ),
                           ],
@@ -4601,7 +5658,10 @@ $chunkSrt''';
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(10)),
+                              decoration: BoxDecoration(
+                                color: kBg,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -4611,23 +5671,47 @@ $chunkSrt''';
                                         child: Text(
                                           v.exampleDe,
                                           textDirection: TextDirection.ltr,
-                                          style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: Colors.white70,
+                                          ),
                                         ),
                                       ),
                                       IconButton(
-                                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
                                         padding: EdgeInsets.zero,
-                                        icon: const Icon(Icons.bookmark_add_outlined, color: kGold, size: 18),
-                                        onPressed: () => _saveVocabExampleAsShadow(v),
+                                        icon: const Icon(
+                                          Icons.bookmark_add_outlined,
+                                          color: kGold,
+                                          size: 18,
+                                        ),
+                                        onPressed: () =>
+                                            _saveVocabExampleAsShadow(v),
                                       ),
                                       if (v.hasAudio)
                                         Container(
-                                          margin: const EdgeInsets.only(right: 4),
-                                          decoration: BoxDecoration(shape: BoxShape.circle, color: isPlaying ? kRed : kGreen),
+                                          margin:
+                                              const EdgeInsets.only(right: 4),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isPlaying ? kRed : kGreen,
+                                          ),
                                           child: IconButton(
-                                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                            constraints: const BoxConstraints(
+                                              minWidth: 32,
+                                              minHeight: 32,
+                                            ),
                                             padding: EdgeInsets.zero,
-                                            icon: Icon(isPlaying ? Icons.stop : Icons.volume_up, color: Colors.white, size: 17),
+                                            icon: Icon(
+                                              isPlaying
+                                                  ? Icons.stop
+                                                  : Icons.volume_up,
+                                              color: Colors.white,
+                                              size: 17,
+                                            ),
                                             onPressed: () => _playAudioSegment(
                                               keyId: 'voc_${v.id}',
                                               path: v.audioPath,
@@ -4640,7 +5724,13 @@ $chunkSrt''';
                                   ),
                                   if (v.exampleAr.isNotEmpty) ...[
                                     const SizedBox(height: 3),
-                                    Text(v.exampleAr, style: const TextStyle(fontSize: 10.5, color: Colors.white54)),
+                                    Text(
+                                      v.exampleAr,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: Colors.white54,
+                                      ),
+                                    ),
                                   ],
                                 ],
                               ),
@@ -4652,12 +5742,21 @@ $chunkSrt''';
                               Row(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline, size: 17, color: kRed),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 17,
+                                      color: kRed,
+                                    ),
                                     onPressed: () => _deleteItem(v),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.edit_outlined, size: 17, color: kCyan),
-                                    onPressed: () => _openImportDialog(editTarget: v),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 17,
+                                      color: kCyan,
+                                    ),
+                                    onPressed: () =>
+                                        _openImportDialog(editTarget: v),
                                   ),
                                 ],
                               ),
@@ -4665,7 +5764,11 @@ $chunkSrt''';
                                 onPressed: () => _toggleDomain(v),
                                 child: Text(
                                   medicalOnly ? '📚 نقل للعام' : '🩺 نقل للطبي',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kCyan),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: kCyan,
+                                  ),
                                 ),
                               ),
                             ],
@@ -4699,12 +5802,19 @@ $chunkSrt''';
         elevation: 0,
         title: Text(
           _storageOk ? 'ARISE • THE SYSTEM DE' : 'ARISE • وضع الذاكرة',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: kCyan),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: kCyan,
+          ),
         ),
         actions: [
           IconButton(
             tooltip: 'إعدادات Gemini API',
-            icon: Icon(Icons.settings, color: _apiKey.isNotEmpty ? kGreen : Colors.white70),
+            icon: Icon(
+              Icons.settings,
+              color: _apiKey.isNotEmpty ? kGreen : Colors.white70,
+            ),
             onPressed: _openApiSettingsDialog,
           ),
           IconButton(
@@ -4726,13 +5836,20 @@ $chunkSrt''';
                   const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: kCyan),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: kCyan,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _apiProgressText,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -4748,7 +5865,11 @@ $chunkSrt''';
                   const Expanded(
                     child: Text(
                       '✨ تم اكتشاف JSON جاهز في الحافظة!',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kGold),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: kGold,
+                      ),
                     ),
                   ),
                   DuoButton(
@@ -4760,11 +5881,16 @@ $chunkSrt''';
                     onPressed: () {
                       final raw = _detectedClipJson!;
                       final res = _analyzeOrImport(raw, commit: true);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('⚡ $res')));
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('⚡ $res')));
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, size: 16, color: Colors.white60),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 16,
+                      color: Colors.white60,
+                    ),
                     onPressed: () {
                       setState(() {
                         _lastDismissedClip = _detectedClipJson ?? '';
@@ -4791,6 +5917,8 @@ $chunkSrt''';
                 _showAnswer = false;
                 _selectedAnswer = null;
                 _prepareTrainingRound();
+              } else if (i == 2 && _mediaSubTab == 0) {
+                _ensureWebViewInit();
               }
             });
           },
@@ -4811,7 +5939,7 @@ $chunkSrt''';
             ),
             const BottomNavigationBarItem(
               icon: Icon(Icons.play_circle_fill),
-              label: 'الدروس',
+              label: 'يوتيوب',
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.medical_services),
