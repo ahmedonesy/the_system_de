@@ -42,6 +42,46 @@ const List<String> kWordTypes = [
   'Ausdruck',
 ];
 
+const List<String> kProviders = [
+  'gemini',
+  'openrouter',
+  'groq',
+  'deepseek',
+  'mistral',
+];
+
+const Map<String, String> kProviderLabels = {
+  'gemini': 'Gemini (Google)',
+  'openrouter': 'OpenRouter (مجاني / DeepSeek)',
+  'groq': 'Groq (مجاني فائق السرعة)',
+  'deepseek': 'DeepSeek الرسمي',
+  'mistral': 'Mistral (قوي بالألمانية)',
+};
+
+const Map<String, String> kDefaultModels = {
+  'gemini': 'gemini-2.5-flash',
+  'openrouter': 'deepseek/deepseek-chat-v3-0324:free',
+  'groq': 'llama-3.3-70b-versatile',
+  'deepseek': 'deepseek-chat',
+  'mistral': 'mistral-small-latest',
+};
+
+const List<String> kGeminiFallbackModels = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+];
+
+const List<String> kGermanPrefixes = [
+  'zurück', 'zusammen', 'gegenüber', 'auseinander', 'weiter', 'wieder',
+  'heraus', 'herein', 'hinaus', 'hinein', 'vorbei', 'vorher', 'durch',
+  'unter', 'über', 'gegen', 'nach', 'raus', 'rein', 'hoch', 'fest',
+  'frei', 'teil', 'statt', 'fern', 'fort', 'heim', 'fehl', 'miss',
+  'auf', 'aus', 'bei', 'ein', 'her', 'hin', 'los', 'mit', 'vor', 'weg',
+  'ver', 'zer', 'ent', 'emp', 'ab', 'an', 'be', 'er', 'ge', 'um', 'zu',
+];
+
 void main() {
   runApp(const AriseSystemApp());
 }
@@ -194,14 +234,14 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
     HunterEvolStage(
       rank: 'E-RANK',
       title: 'The Weakest Hunter',
-      desc: 'صياد ضعيف، جروح متكررة، بداية رحلة النظام',
+      desc: 'صياد ضعيف، بداية رحلة النظام',
       auraColor: Colors.blueGrey,
       minXp: 0,
     ),
     HunterEvolStage(
       rank: 'D-RANK',
       title: 'System Awakening',
-      desc: 'تدريب يومي شاق، نمو اللياقة والوعي الأول',
+      desc: 'تدريب يومي شاق، نمو الوعي الأول',
       auraColor: kCyan,
       minXp: 150,
     ),
@@ -229,7 +269,7 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
     HunterEvolStage(
       rank: 'S-RANK',
       title: 'SHADOW MONARCH',
-      desc: 'ملك الظلال • سيد الملوك • قوة مطلقة لا تقهر',
+      desc: 'ملك الظلال • سيد الملوك • قوة مطلقة',
       auraColor: const Color(0xFFC77DFF),
       minXp: 2200,
     ),
@@ -342,7 +382,7 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'المستوى ${_getLevel(widget.xp)}',
+                          'المستوى ${(widget.xp ~/ 100) + 1}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -380,8 +420,6 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
     );
   }
 
-  int _getLevel(int xp) => (xp ~/ 100) + 1;
-
   double _getProgressValue(int xp, int idx) {
     if (idx >= stages.length - 1) return 1.0;
     final curMin = stages[idx].minXp;
@@ -409,10 +447,13 @@ class _JinwooPainter extends CustomPainter {
     final cy = size.height / 2;
 
     final auraRadius = 32 + (stageIdx * 1.5) + (pulse * 5);
-    final auraPaint = Paint()
-      ..color = auraColor.withAlpha((40 + pulse * 45).round())
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(cx, cy), auraRadius, auraPaint);
+    canvas.drawCircle(
+      Offset(cx, cy),
+      auraRadius,
+      Paint()
+        ..color = auraColor.withAlpha((40 + pulse * 45).round())
+        ..style = PaintingStyle.fill,
+    );
 
     if (stageIdx >= 3) {
       final wispPaint = Paint()
@@ -431,18 +472,22 @@ class _JinwooPainter extends CustomPainter {
       }
     }
 
-    final headPaint = Paint()..color = const Color(0xFF0F141C);
-    canvas.drawCircle(Offset(cx, cy - 6), 14, headPaint);
+    canvas.drawCircle(
+      Offset(cx, cy - 6),
+      14,
+      Paint()..color = const Color(0xFF0F141C),
+    );
 
     if (stageIdx == 0) {
-      final hoodPaint = Paint()..color = const Color(0xFF26466D);
       canvas.drawCircle(
         Offset(cx, cy - 6),
         15,
-        Paint()..color = hoodPaint.color.withAlpha(150),
+        Paint()..color = const Color(0xFF26466D).withAlpha(150),
       );
-      final bnd = Paint()..color = Colors.white70;
-      canvas.drawRect(Rect.fromLTWH(cx - 5, cy - 4, 4, 3), bnd);
+      canvas.drawRect(
+        Rect.fromLTWH(cx - 5, cy - 4, 4, 3),
+        Paint()..color = Colors.white70,
+      );
       final body = Path()
         ..moveTo(cx - 15, cy + 10)
         ..lineTo(cx + 15, cy + 10)
@@ -466,10 +511,13 @@ class _JinwooPainter extends CustomPainter {
         ..lineTo(cx - 14, cy + 28)
         ..close();
       canvas.drawPath(body, Paint()..color = const Color(0xFF1E2530));
-      final dag = Paint()
-        ..color = kCyan
-        ..strokeWidth = 2;
-      canvas.drawLine(Offset(cx - 16, cy + 16), Offset(cx - 22, cy + 24), dag);
+      canvas.drawLine(
+        Offset(cx - 16, cy + 16),
+        Offset(cx - 22, cy + 24),
+        Paint()
+          ..color = kCyan
+          ..strokeWidth = 2,
+      );
     } else if (stageIdx == 3) {
       final body = Path()
         ..moveTo(cx - 22, cy + 8)
@@ -557,11 +605,7 @@ class SystemBotWidget extends StatefulWidget {
   final String mood;
   final double size;
 
-  const SystemBotWidget({
-    super.key,
-    this.mood = 'idle',
-    this.size = 42,
-  });
+  const SystemBotWidget({super.key, this.mood = 'idle', this.size = 42});
 
   @override
   State<SystemBotWidget> createState() => _SystemBotWidgetState();
@@ -626,7 +670,6 @@ class _BotPainter extends CustomPainter {
       ),
       Paint()..color = Colors.black54,
     );
-
     canvas.drawLine(
       Offset(cx, cy - 13),
       Offset(cx, cy - 20),
@@ -741,7 +784,7 @@ class VocabItem {
   String lemma;
   String displayForm;
   String type;
-  String domain; // general | medical
+  String domain;
   String medicalLay;
   String level;
   String translationAr;
@@ -782,7 +825,6 @@ class VocabItem {
       nextReviewMs <= DateTime.now().millisecondsSinceEpoch;
 
   bool get isMastered => reps >= 3 && intervalDays >= 6;
-
   bool get hasAudio => audioPath.isNotEmpty && audioEndMs > audioStartMs;
 
   String? get article {
@@ -868,7 +910,6 @@ class MediaSourceItem {
 
   bool get hasAudioFile =>
       audioPath.isNotEmpty && File(audioPath).existsSync();
-
   bool get hasAiTranslation => cues.any((c) => c.textAr.trim().isNotEmpty);
 
   JsonMap toJson() => {
@@ -931,10 +972,6 @@ class ShadowSentenceItem {
 
   bool get hasAudio => audioPath.isNotEmpty && endMs > startMs;
 
-  bool get isDue =>
-      nextReviewMs == 0 ||
-      nextReviewMs <= DateTime.now().millisecondsSinceEpoch;
-
   JsonMap toJson() => {
         'id': id,
         'text_de': textDe,
@@ -967,6 +1004,52 @@ class ShadowSentenceItem {
       );
 }
 
+class SmartGroup {
+  final String title;
+  final String subtitle;
+  final String category; // verb_family | synonym | ai
+  final VocabList items;
+
+  SmartGroup({
+    required this.title,
+    required this.subtitle,
+    required this.category,
+    required this.items,
+  });
+}
+
+class ChatMessage {
+  final String role; // user | assistant
+  final String text;
+  final int ts;
+
+  ChatMessage({required this.role, required this.text, required this.ts});
+
+  JsonMap toJson() => {'role': role, 'text': text, 'ts': ts};
+
+  factory ChatMessage.fromJson(JsonMap j) => ChatMessage(
+        role: (j['role'] ?? 'assistant').toString(),
+        text: (j['text'] ?? '').toString(),
+        ts: int.tryParse('${j['ts'] ?? 0}') ?? 0,
+      );
+}
+
+class AiCallResult {
+  final bool ok;
+  final String text;
+  final String providerUsed;
+  final String modelUsed;
+  final String error;
+
+  AiCallResult({
+    required this.ok,
+    this.text = '',
+    this.providerUsed = '',
+    this.modelUsed = '',
+    this.error = '',
+  });
+}
+
 class LocalStore {
   static File? _cachedFile;
   static File? _cachedMetaFile;
@@ -982,18 +1065,15 @@ class LocalStore {
     if (existing != null) return existing.parent.path;
 
     final List<String> candidates = [];
-
     if (Platform.isAndroid) {
       candidates.add('/data/user/0/com.ahmedonesy.arise_the_system/files');
       candidates.add('/data/data/com.ahmedonesy.arise_the_system/files');
     }
-
     final home = Platform.environment['HOME'];
     if (home != null && home.isNotEmpty) {
       candidates.add('$home/arise_flutter');
       candidates.add(home);
     }
-
     try {
       final parent = Directory.systemTemp.parent.path;
       candidates.add('$parent/arise_flutter');
@@ -1003,9 +1083,7 @@ class LocalStore {
     for (final dirPath in candidates) {
       try {
         final dir = Directory(dirPath);
-        if (!await dir.exists()) {
-          await dir.create(recursive: true);
-        }
+        if (!await dir.exists()) await dir.create(recursive: true);
         final probe = File('$dirPath/.probe');
         await probe.writeAsString('ok', flush: true);
         await probe.delete();
@@ -1023,9 +1101,7 @@ class LocalStore {
     final base = await getWritableDir();
     if (base == null) return null;
     final dir = Directory('$base/audio');
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
+    if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
 
@@ -1052,8 +1128,10 @@ class LocalStore {
       await getWritableDir();
       final file = _cachedFile;
       if (file == null) return false;
-      final encoded = jsonEncode(items.map((e) => e.toJson()).toList());
-      await file.writeAsString(encoded, flush: true);
+      await file.writeAsString(
+        jsonEncode(items.map((e) => e.toJson()).toList()),
+        flush: true,
+      );
       return true;
     } catch (_) {
       return false;
@@ -1147,7 +1225,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
-  int _tabIndex = 0;
+  int _tabIndex = 0; // 0: Map, 1: Train, 2: Elena, 3: YouTube, 4: Med, 5: General
   VocabList _vocab = [];
   MediaList _mediaList = [];
   ShadowList _shadows = [];
@@ -1159,14 +1237,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _storageOk = true;
   int _xp = 0;
 
-  // AI & Dual Translation State
-  String _apiKey = '';
-  String _apiModel = 'gemini-2.5-flash';
+  // Multi-AI Engine State
+  String _activeProvider = 'gemini';
+  Map<String, String> _providerKeys = {};
+  Map<String, String> _providerModels = Map.from(kDefaultModels);
   bool _apiBusy = false;
   String _apiProgressText = '';
   String? _detectedClipJson;
   String _lastDismissedClip = '';
   bool _backupBusy = false;
+
+  // Smart Study AI Groups (persisted)
+  List<JsonMap> _aiSmartGroupsRaw = [];
+  int _smartFilterTab = 0; // 0: All, 1: Verb Families, 2: Synonyms/AI
+
+  // Elena AI Coach State
+  List<ChatMessage> _elenaMessages = [];
+  String _elenaMemory = '';
+  bool _elenaBusy = false;
+  final TextEditingController _elenaInputCtrl = TextEditingController();
+  final ScrollController _elenaScrollCtrl = ScrollController();
 
   // Audio Playback
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -1187,7 +1277,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Timer? _shadowCountdownTimer;
 
   // Training & Bot Reaction
-  int _trainingMode = 0; // 0: SRS, 1: Quiz, 2: Article, 3: Match
+  int _trainingMode = 0; // 0: SRS, 1: Quiz, 2: Article, 3: Match, 4: Smart Study
   bool _filterMedicalOnly = false;
   bool _dueOnlyTraining = false;
   String _trainingLevelFilter = 'ALL';
@@ -1286,6 +1376,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     })();
   ''';
 
+  bool get _hasAnyApiKey =>
+      _providerKeys.values.any((k) => k.trim().isNotEmpty);
+
   @override
   void initState() {
     super.initState();
@@ -1309,6 +1402,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _posSub?.cancel();
     _audioSafetyTimer?.cancel();
     _shadowCountdownTimer?.cancel();
+    _elenaInputCtrl.dispose();
+    _elenaScrollCtrl.dispose();
     _audioPlayer.dispose();
     super.dispose();
   }
@@ -1326,6 +1421,1002 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _botMessage = msg;
     });
   }
+
+  // ==================== MULTI-AI ENGINE ====================
+
+  Future<AiCallResult> _callSingleProvider({
+    required String provider,
+    required String apiKey,
+    required String model,
+    required String prompt,
+    String systemPrompt = '',
+    bool expectJson = false,
+  }) async {
+    final key = apiKey.trim();
+    if (key.isEmpty) {
+      return AiCallResult(ok: false, error: 'لا يوجد مفتاح لـ $provider');
+    }
+
+    if (provider == 'gemini') {
+      final modelsToTry = <String>[
+        if (model.trim().isNotEmpty) model.trim(),
+        ...kGeminiFallbackModels.where((m) => m != model.trim()),
+      ];
+      String lastErr = '';
+      for (final m in modelsToTry) {
+        final res = await _callGeminiEndpoint(
+          apiKey: key,
+          model: m,
+          prompt: prompt,
+          systemPrompt: systemPrompt,
+          expectJson: expectJson,
+        );
+        if (res.ok) {
+          _providerModels['gemini'] = m;
+          return res;
+        }
+        lastErr = res.error;
+      }
+      return AiCallResult(ok: false, error: 'Gemini: $lastErr');
+    }
+
+    // OpenAI-Compatible Providers: OpenRouter, Groq, DeepSeek, Mistral
+    String host;
+    String path;
+    final Map<String, String> extraHeaders = {};
+    if (provider == 'openrouter') {
+      host = 'openrouter.ai';
+      path = '/api/v1/chat/completions';
+      extraHeaders['HTTP-Referer'] = 'https://arise-the-system.local';
+      extraHeaders['X-Title'] = 'ARISE THE SYSTEM DE';
+    } else if (provider == 'groq') {
+      host = 'api.groq.com';
+      path = '/openai/v1/chat/completions';
+    } else if (provider == 'deepseek') {
+      host = 'api.deepseek.com';
+      path = '/chat/completions';
+    } else {
+      host = 'api.mistral.ai';
+      path = '/v1/chat/completions';
+    }
+
+    final useModel =
+        model.trim().isEmpty ? (kDefaultModels[provider] ?? '') : model.trim();
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 25);
+      final req = await client.postUrl(Uri.https(host, path));
+      req.headers.contentType = ContentType.json;
+      req.headers.set('Authorization', 'Bearer $key');
+      extraHeaders.forEach((k, v) => req.headers.set(k, v));
+
+      final messages = <JsonMap>[];
+      if (systemPrompt.trim().isNotEmpty) {
+        messages.add({'role': 'system', 'content': systemPrompt.trim()});
+      }
+      messages.add({'role': 'user', 'content': prompt});
+
+      final bodyMap = <String, dynamic>{
+        'model': useModel,
+        'messages': messages,
+      };
+      if (expectJson && provider != 'openrouter') {
+        bodyMap['response_format'] = {'type': 'json_object'};
+      }
+      req.add(utf8.encode(jsonEncode(bodyMap)));
+
+      final resp = await req.close().timeout(const Duration(seconds: 75));
+      final respBody = await resp.transform(utf8.decoder).join();
+      if (resp.statusCode == 200) {
+        final parsed = jsonDecode(respBody);
+        final choices = parsed['choices'];
+        if (choices is List && choices.isNotEmpty) {
+          final txt = (choices[0]['message']?['content'] ?? '').toString();
+          if (txt.trim().isNotEmpty) {
+            return AiCallResult(
+              ok: true,
+              text: txt,
+              providerUsed: provider,
+              modelUsed: useModel,
+            );
+          }
+        }
+        return AiCallResult(ok: false, error: 'رد فارغ من $provider');
+      }
+      return AiCallResult(
+        ok: false,
+        error: 'HTTP ${resp.statusCode}: ${_shortErr(respBody)}',
+      );
+    } catch (e) {
+      return AiCallResult(ok: false, error: e.toString().split('\n').first);
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  Future<AiCallResult> _callGeminiEndpoint({
+    required String apiKey,
+    required String model,
+    required String prompt,
+    String systemPrompt = '',
+    bool expectJson = false,
+  }) async {
+    final bool isVertexKey = apiKey.startsWith('AQ.');
+    final List<Uri> uris = isVertexKey
+        ? [
+            Uri.https(
+              'aiplatform.googleapis.com',
+              '/v1/publishers/google/models/$model:generateContent',
+              {'key': apiKey},
+            ),
+            Uri.https(
+              'generativelanguage.googleapis.com',
+              '/v1beta/models/$model:generateContent',
+              {'key': apiKey},
+            ),
+          ]
+        : [
+            Uri.https(
+              'generativelanguage.googleapis.com',
+              '/v1beta/models/$model:generateContent',
+              {'key': apiKey},
+            ),
+          ];
+
+    String lastErr = '';
+    for (final uri in uris) {
+      HttpClient? client;
+      try {
+        client = HttpClient()..connectionTimeout = const Duration(seconds: 25);
+        final req = await client.postUrl(uri);
+        req.headers.contentType = ContentType.json;
+        final fullPrompt = systemPrompt.trim().isEmpty
+            ? prompt
+            : '$systemPrompt\n\n$prompt';
+        final bodyMap = <String, dynamic>{
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': fullPrompt},
+              ],
+            },
+          ],
+          if (expectJson)
+            'generationConfig': {'responseMimeType': 'application/json'},
+        };
+        req.add(utf8.encode(jsonEncode(bodyMap)));
+        final resp = await req.close().timeout(const Duration(seconds: 75));
+        final respBody = await resp.transform(utf8.decoder).join();
+        if (resp.statusCode == 200) {
+          final parsed = jsonDecode(respBody);
+          final candidates = parsed['candidates'];
+          if (candidates is List && candidates.isNotEmpty) {
+            final parts = candidates[0]['content']?['parts'];
+            final txt = (parts is List && parts.isNotEmpty)
+                ? (parts[0]['text'] ?? '').toString()
+                : '';
+            if (txt.trim().isNotEmpty) {
+              return AiCallResult(
+                ok: true,
+                text: txt,
+                providerUsed: 'gemini',
+                modelUsed: model,
+              );
+            }
+          }
+          lastErr = 'رد فارغ ($model)';
+        } else {
+          lastErr = 'HTTP ${resp.statusCode} ($model): ${_shortErr(respBody)}';
+        }
+      } catch (e) {
+        lastErr = e.toString().split('\n').first;
+      } finally {
+        client?.close(force: true);
+      }
+    }
+    return AiCallResult(ok: false, error: lastErr);
+  }
+
+  String _shortErr(String body) {
+    try {
+      final j = jsonDecode(body);
+      if (j is Map && j['error'] is Map && j['error']['message'] != null) {
+        final msg = j['error']['message'].toString();
+        return msg.length > 110 ? '${msg.substring(0, 110)}...' : msg;
+      }
+    } catch (_) {}
+    final clean = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean.length > 110 ? '${clean.substring(0, 110)}...' : clean;
+  }
+
+  Future<AiCallResult> _callAiWithFailover({
+    required String prompt,
+    String systemPrompt = '',
+    bool expectJson = false,
+  }) async {
+    final order = <String>[
+      _activeProvider,
+      ...kProviders.where((p) => p != _activeProvider),
+    ];
+    final errors = <String>[];
+    for (final p in order) {
+      final key = (_providerKeys[p] ?? '').trim();
+      if (key.isEmpty) continue;
+      final model = _providerModels[p] ?? kDefaultModels[p] ?? '';
+      final res = await _callSingleProvider(
+        provider: p,
+        apiKey: key,
+        model: model,
+        prompt: prompt,
+        systemPrompt: systemPrompt,
+        expectJson: expectJson,
+      );
+      if (res.ok) {
+        if (p != _activeProvider && mounted) {
+          setState(() => _activeProvider = p);
+          _saveMeta();
+        }
+        return res;
+      }
+      errors.add('$p: ${res.error}');
+    }
+    return AiCallResult(
+      ok: false,
+      error: errors.isEmpty
+          ? 'لم تقم بإدخال أي مفتاح API بعد. افتح الإعدادات ⚙️.'
+          : errors.join(' | '),
+    );
+  }
+
+  void _openApiSettingsDialog() {
+    String selectedProv = _activeProvider;
+    final keyCtrl = TextEditingController(
+      text: _providerKeys[selectedProv] ?? '',
+    );
+    final modelCtrl = TextEditingController(
+      text: _providerModels[selectedProv] ?? kDefaultModels[selectedProv] ?? '',
+    );
+    String testStatus = '';
+    bool testing = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: kCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '⚙️ محرّك الذكاء المتعدد (Multi-AI Engine)',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: kCyan,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'أدخل مفتاحاً أو أكثر؛ ينتقل التطبيق تلقائياً للمزوّد الاحتياطي عند أي انقطاع.',
+                      style: TextStyle(fontSize: 11.5, color: Colors.white60),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedProv,
+                      decoration: const InputDecoration(
+                        labelText: 'المزوّد النشط',
+                        filled: true,
+                        fillColor: kBg,
+                      ),
+                      items: kProviders.map((p) {
+                        final hasKey = (_providerKeys[p] ?? '').trim().isNotEmpty;
+                        return DropdownMenuItem(
+                          value: p,
+                          child: Text(
+                            '${hasKey ? "✅ " : ""}${kProviderLabels[p]}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (v) {
+                        if (v == null) return;
+                        _providerKeys[selectedProv] = keyCtrl.text.trim();
+                        _providerModels[selectedProv] = modelCtrl.text.trim();
+                        setModalState(() {
+                          selectedProv = v;
+                          keyCtrl.text = _providerKeys[selectedProv] ?? '';
+                          modelCtrl.text = _providerModels[selectedProv] ??
+                              kDefaultModels[selectedProv] ??
+                              '';
+                          testStatus = '';
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: keyCtrl,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: 'API Key لـ ${kProviderLabels[selectedProv]}',
+                        filled: true,
+                        fillColor: kBg,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: modelCtrl,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم النموذج (اتركه افتراضياً للتبديل التلقائي)',
+                        filled: true,
+                        fillColor: kBg,
+                      ),
+                    ),
+                    if (testStatus.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: kBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: testStatus.startsWith('✅') ? kGreen : kRed,
+                          ),
+                        ),
+                        child: Text(
+                          testStatus,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: testStatus.startsWith('✅') ? kGreen : kRed,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DuoButton(
+                            label: testing ? 'يفحص...' : 'فحص المفتاح 🔍',
+                            color: kPurple,
+                            shadowColor: kPurpleDark,
+                            onPressed: testing
+                                ? null
+                                : () async {
+                                    setModalState(() {
+                                      testing = true;
+                                      testStatus = 'جاري الفحص...';
+                                    });
+                                    final res = await _callSingleProvider(
+                                      provider: selectedProv,
+                                      apiKey: keyCtrl.text.trim(),
+                                      model: modelCtrl.text.trim(),
+                                      prompt: 'Reply with OK only.',
+                                    );
+                                    setModalState(() {
+                                      testing = false;
+                                      if (res.ok) {
+                                        modelCtrl.text = res.modelUsed;
+                                        testStatus =
+                                            '✅ شغّال 100%! النموذج: ${res.modelUsed}';
+                                      } else {
+                                        testStatus = '❌ ${res.error}';
+                                      }
+                                    });
+                                  },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: DuoButton(
+                            label: 'حفظ الإعدادات',
+                            icon: Icons.save,
+                            color: kGreen,
+                            shadowColor: kGreenDark,
+                            onPressed: () {
+                              setState(() {
+                                _activeProvider = selectedProv;
+                                _providerKeys[selectedProv] =
+                                    keyCtrl.text.trim();
+                                _providerModels[selectedProv] =
+                                    modelCtrl.text.trim().isEmpty
+                                        ? (kDefaultModels[selectedProv] ?? '')
+                                        : modelCtrl.text.trim();
+                              });
+                              _saveMeta();
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '✅ تم حفظ إعدادات ${kProviderLabels[selectedProv]}',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==================== SMART STUDY ENGINE ====================
+
+  String _extractVerbRoot(VocabItem v) {
+    var clean = v.lemma.toLowerCase().trim();
+    clean = clean.replaceFirst(RegExp(r'^sich\s+'), '');
+    clean = clean.replaceAll('|', '');
+    clean = clean.split(RegExp(r'[\s,/]')).first;
+    if (!clean.endsWith('en') && !clean.endsWith('ern') && !clean.endsWith('eln')) {
+      return '';
+    }
+    for (final p in kGermanPrefixes) {
+      if (clean.startsWith(p) && clean.length - p.length >= 4) {
+        return clean.substring(p.length);
+      }
+    }
+    return clean;
+  }
+
+  List<SmartGroup> _buildSmartStudyGroups() {
+    final List<SmartGroup> groups = [];
+
+    // 1. Offline Verb Families (same root, different prefixes)
+    final Map<String, VocabList> rootMap = {};
+    for (final v in _vocab) {
+      if (v.type == 'Verb' || v.type == 'Trennbares Verb') {
+        final root = _extractVerbRoot(v);
+        if (root.length >= 4) {
+          rootMap.putIfAbsent(root, () => []).add(v);
+        }
+      }
+    }
+    rootMap.forEach((root, list) {
+      if (list.length >= 2) {
+        groups.add(SmartGroup(
+          title: 'عائلة الفعل: -$root',
+          subtitle: '${list.length} أفعال بلواحق مختلفة (أوفلاين)',
+          category: 'verb_family',
+          items: list,
+        ));
+      }
+    });
+
+    // 2. AI-Generated Semantic Groups (persisted offline)
+    final byLemma = {for (final v in _vocab) v.lemma: v};
+    for (final g in _aiSmartGroupsRaw) {
+      final title = (g['title'] ?? 'مجموعة ذكية').toString();
+      final desc = (g['subtitle'] ?? 'تجميع AI').toString();
+      final lemmas = (g['lemmas'] is List ? g['lemmas'] as List : [])
+          .map((e) => e.toString().toLowerCase().trim())
+          .toList();
+      final matched = <VocabItem>[];
+      for (final l in lemmas) {
+        final item = byLemma[l];
+        if (item != null && !matched.contains(item)) matched.add(item);
+      }
+      if (matched.length >= 2) {
+        groups.add(SmartGroup(
+          title: '✨ $title',
+          subtitle: '$desc (${matched.length} كلمات)',
+          category: 'ai',
+          items: matched,
+        ));
+      }
+    }
+
+    // 3. Offline Meaning Overlap (Synonyms by Arabic keyword)
+    final Map<String, VocabList> arMap = {};
+    for (final v in _vocab) {
+      final ar = v.translationAr.trim();
+      if (ar.length < 3) continue;
+      final core = ar.split(RegExp(r'[\s،,/()]')).first.trim();
+      if (core.length >= 3) {
+        arMap.putIfAbsent(core, () => []).add(v);
+      }
+    }
+    arMap.forEach((kw, list) {
+      if (list.length >= 2) {
+        groups.add(SmartGroup(
+          title: 'مترادفات: $kw',
+          subtitle: '${list.length} كلمات متقاربة المعنى (أوفلاين)',
+          category: 'synonym',
+          items: list,
+        ));
+      }
+    });
+
+    if (_smartFilterTab == 1) {
+      return groups.where((g) => g.category == 'verb_family').toList();
+    }
+    if (_smartFilterTab == 2) {
+      return groups.where((g) => g.category != 'verb_family').toList();
+    }
+    return groups;
+  }
+
+  Future<void> _generateAiSmartGroups() async {
+    if (!_hasAnyApiKey) {
+      _openApiSettingsDialog();
+      return;
+    }
+    if (_vocab.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ أضف 4 كلمات على الأقل للتجميع الذكي.')),
+      );
+      return;
+    }
+    setState(() {
+      _apiBusy = true;
+      _apiProgressText = '🧠 جاري تجميع بنكك في عائلات مترادفات ذكية...';
+    });
+
+    final sample = _vocab.take(120).map((v) => '${v.lemma} (${v.type}: ${v.translationAr})').join('\n');
+    final prompt = '''أنت خبير تعليم لغة ألمانية (B2/C1 و FSP).
+صنّف الكلمات التالية إلى مجموعات دراسة ذكية (مترادفات لها نفس المعنى، أو صفات/تعابير متشابهة، أو أفعال متقاربة في السياق). كل مجموعة تحتوي من 2 إلى 10 كلمات من القائمة فقط.
+أرجع النتيجة بصيغة JSON فقط بهذا الشكل:
+{
+  "groups": [
+    {
+      "title": "أفعال الزيادة والنمو",
+      "subtitle": "تُستخدم في تقارير B2 والوصف البياني",
+      "lemmas": ["steigen", "zunehmen", "wachsen"]
+    }
+  ]
+}
+
+القائمة:
+$sample''';
+
+    final res = await _callAiWithFailover(prompt: prompt, expectJson: true);
+    if (!mounted) return;
+    setState(() {
+      _apiBusy = false;
+      _apiProgressText = '';
+    });
+
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('⚠️ ${res.error}')),
+      );
+      return;
+    }
+    try {
+      final decoded = jsonDecode(_extractJsonPayload(res.text));
+      final list = decoded is Map && decoded['groups'] is List
+          ? decoded['groups'] as List
+          : (decoded is List ? decoded : []);
+      setState(() {
+        _aiSmartGroupsRaw =
+            list.whereType().map((e) => JsonMap.from(e)).toList();
+      });
+      await _saveMeta();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '✅ تم إنشاء ${_aiSmartGroupsRaw.length} مجموعة ذكية وحفظها أوفلاين!',
+          ),
+        ),
+      );
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ تعذّر قراءة مجموعات الـ AI.')),
+      );
+    }
+  }
+
+  void _masterSmartGroup(SmartGroup group, int rating) {
+    final days = rating == 0 ? 1 : (rating == 1 ? 3 : 7);
+    final xpPerWord = rating == 0 ? 2 : (rating == 1 ? 5 : 8);
+    setState(() {
+      for (final item in group.items) {
+        item.reps = rating == 0 ? max(0, item.reps - 1) : item.reps + 1;
+        item.intervalDays = days;
+        item.nextReviewMs =
+            DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
+      }
+    });
+    final totalXp = group.items.length * xpPerWord;
+    _addXp(totalXp);
+    _saveData();
+    _setBotReaction(
+      'happy',
+      'أنهيت مجموعة «${group.title}» بالكامل! (+$totalXp XP)',
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '✅ تم تحديث SRS لـ ${group.items.length} كلمات دفعة واحدة (+$totalXp XP)!',
+        ),
+      ),
+    );
+  }
+
+  // ==================== ELENA AI COACH ====================
+
+  String _buildElenaSystemPrompt() {
+    final dueWords = _vocab
+        .where((v) => v.isDue)
+        .take(12)
+        .map((v) => '${v.displayForm} (${v.translationAr})')
+        .join(', ');
+    final medWords = _vocab
+        .where((v) => v.domain == 'medical')
+        .take(10)
+        .map((v) => '${v.displayForm} [${v.medicalLay}]')
+        .join(', ');
+    final latestLesson =
+        _mediaList.isNotEmpty ? _mediaList.first.title : 'لا يوجد درس بعد';
+
+    return '''أنتِ Elena، مدرّبة لغة ألمانية وزميلة طبيبة في ألمانيا (شخصية أنثوية هادئة، مهنية، داعمة ولكن صريحة ودقيقة جداً في التصحيح).
+المستخدم طبيب يحضّر لامتحان Goethe B2 وامتحان اللغة الطبية Fachsprachenprüfung (FSP).
+بياناته الحالية داخل التطبيق:
+- إجمالي مفرداته: ${_vocab.length} كلمة | نقاطه: $_xp XP.
+- كلمات مستحقة للمراجعة الآن: [$dueWords]
+- مصطلحاته الطبية (FSP): [$medWords]
+- آخر درس عمل عليه: $latestLesson
+- ذاكرتكِ المتراكمة عن نقاط ضعفه وتقدمه: ${_elenaMemory.isEmpty ? 'لم تتكوّن بعد' : _elenaMemory}
+
+قواعد ردّكِ:
+1. تحدثي بالألمانية الطبيعية المناسبة لمستوى B2/C1، وصحّحي أي خطأ لغوي فوراً باختصار واضح مع شرح عربي سياقي سريع عند الحاجة.
+2. ادمجي كلمات من بنكه (خصوصاً المستحقة للمراجعة) داخل الحوار بشكل طبيعي.
+3. إذا طلب «تقييم مستواي الحقيقي»، قيّمي مستواه بواقعية مقارنةً بمتحدث ألماني متقدم أو طبيب مقيم في ألمانيا (القواعد، طبيعية التعبير، دقة FSP) بدون مجاملة فارغة.
+4. إذا لاحظتِ نمط خطأ متكرر أو معلومة مهمة عن أسلوب تعلمه، أضيفي في آخر سطر فقط: [MEMORY: ملاحظة قصيرة جداً] ليحفظها التطبيق في ذاكرتكِ.''';
+  }
+
+  Future<void> _sendToElena(String userText) async {
+    final text = userText.trim();
+    if (text.isEmpty) return;
+    if (!_hasAnyApiKey) {
+      _openApiSettingsDialog();
+      return;
+    }
+
+    _elenaInputCtrl.clear();
+    setState(() {
+      _elenaMessages.add(ChatMessage(
+        role: 'user',
+        text: text,
+        ts: DateTime.now().millisecondsSinceEpoch,
+      ));
+      _elenaBusy = true;
+    });
+    _scrollElenaToBottom();
+
+    final recentHistory = _elenaMessages
+        .skip(max(0, _elenaMessages.length - 8))
+        .map((m) => '${m.role == "user" ? "User" : "Elena"}: ${m.text}')
+        .join('\n');
+
+    final res = await _callAiWithFailover(
+      systemPrompt: _buildElenaSystemPrompt(),
+      prompt: 'سجل المحادثة الأخير:\n$recentHistory\n\nردّي الآن كـ Elena:',
+    );
+
+    if (!mounted) return;
+    if (res.ok) {
+      String reply = res.text.trim();
+      final memMatch = RegExp(r'\[MEMORY:\s*(.+?)\]').firstMatch(reply);
+      if (memMatch != null) {
+        final note = (memMatch.group(1) ?? '').trim();
+        if (note.isNotEmpty) {
+          _elenaMemory = _elenaMemory.isEmpty
+              ? note
+              : '$_elenaMemory • $note';
+          if (_elenaMemory.length > 500) {
+            _elenaMemory = _elenaMemory.substring(_elenaMemory.length - 500);
+          }
+        }
+        reply = reply.replaceAll(RegExp(r'\[MEMORY:.*?\]'), '').trim();
+      }
+      setState(() {
+        _elenaMessages.add(ChatMessage(
+          role: 'assistant',
+          text: reply,
+          ts: DateTime.now().millisecondsSinceEpoch,
+        ));
+        _elenaBusy = false;
+      });
+      _addXp(3);
+      _saveMeta();
+    } else {
+      setState(() {
+        _elenaMessages.add(ChatMessage(
+          role: 'assistant',
+          text: '⚠️ تعذّر الاتصال بالذكاء الاصطناعي:\n${res.error}',
+          ts: DateTime.now().millisecondsSinceEpoch,
+        ));
+        _elenaBusy = false;
+      });
+    }
+    _scrollElenaToBottom();
+  }
+
+  void _scrollElenaToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_elenaScrollCtrl.hasClients) {
+        _elenaScrollCtrl.animateTo(
+          _elenaScrollCtrl.position.maxScrollExtent + 120,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Widget _buildElenaTab() {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          color: kCard,
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(colors: [kPurple, kCyan]),
+                ),
+                child: const Center(
+                  child: Text(
+                    'E',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Elena • مدرّبتك الألمانية وزميلتك السريرية',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      _elenaMemory.isEmpty
+                          ? 'تقرأ بنكك (${_vocab.length} كلمة) وتقيس تطورك الحقيقي'
+                          : '🧠 الذاكرة النشطة: $_elenaMemory',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: kGold),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'مسح المحادثة',
+                icon: const Icon(Icons.delete_sweep, size: 20, color: Colors.white54),
+                onPressed: () {
+                  setState(() => _elenaMessages.clear());
+                  _saveMeta();
+                },
+              ),
+            ],
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+          child: Row(
+            children: [
+              ActionChip(
+                label: const Text('📊 تقييم مستواي الحقيقي', style: TextStyle(fontSize: 11)),
+                onPressed: _elenaBusy
+                    ? null
+                    : () => _sendToElena(
+                          'قيّمي مستواي الحقيقي الآن بالألمانية مقارنةً بمتحدث متقدم وطبيب مقيم في ألمانيا، واعطيني خطة مركّزة لأهم نقاط ضعفي.',
+                        ),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                label: const Text('🩺 محاكاة مريض FSP', style: TextStyle(fontSize: 11)),
+                onPressed: _elenaBusy
+                    ? null
+                    : () => _sendToElena(
+                          'ابدئي معي الآن محاكاة Anamnesegespräch لـ FSP بدور مريضة في قسم الإسعاف، وسأجيبك بالألمانية.',
+                        ),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                label: const Text('🎯 اختبريني بكلماتي المستحقة', style: TextStyle(fontSize: 11)),
+                onPressed: _elenaBusy
+                    ? null
+                    : () => _sendToElena(
+                          'اختبريني الآن بـ 3 أسئلة حوارية طبيعية تدمج كلماتي المستحقة للمراجعة من بنكي.',
+                        ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _elenaMessages.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'مرحباً! أنا Elena.\nاختر أحد الأزرار السريعة بالأعلى أو اكتب لي بالألمانية أو العربية لنبدأ التدريب فوراً.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, height: 1.6),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _elenaScrollCtrl,
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _elenaMessages.length,
+                  itemBuilder: (_, i) {
+                    final m = _elenaMessages[i];
+                    final isUser = m.role == 'user';
+                    return Align(
+                      alignment:
+                          isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.84,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isUser ? kCyan.withAlpha(35) : kCard,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isUser ? kCyan : kPurple.withAlpha(120),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SelectableText(
+                              m.text,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: Colors.white,
+                                height: 1.45,
+                              ),
+                            ),
+                            if (!isUser) ...[
+                              const SizedBox(height: 6),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(0, 26),
+                                  ),
+                                  onPressed: () {
+                                    final firstLine = m.text
+                                        .split('\n')
+                                        .firstWhere(
+                                          (l) => l.trim().length > 6,
+                                          orElse: () => m.text,
+                                        )
+                                        .trim();
+                                    setState(() {
+                                      _shadows.insert(
+                                        0,
+                                        ShadowSentenceItem(
+                                          id: DateTime.now()
+                                              .microsecondsSinceEpoch
+                                              .toString(),
+                                          textDe: firstLine,
+                                          mediaTitle: 'Elena Coach',
+                                          createdAtMs: DateTime.now()
+                                              .millisecondsSinceEpoch,
+                                        ),
+                                      );
+                                    });
+                                    LocalStore.saveShadows(_shadows);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          '⭐ تم حفظ الجملة في الشادوينغ!',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.bookmark_add_outlined,
+                                    size: 15,
+                                    color: kGold,
+                                  ),
+                                  label: const Text(
+                                    'حفظ للشادوينغ',
+                                    style: TextStyle(fontSize: 11, color: kGold),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_elenaBusy)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              'Elena تكتب ردّها...',
+              style: TextStyle(fontSize: 11, color: kPurple),
+            ),
+          ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+          color: kCard,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _elenaInputCtrl,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: 'اكتب بالألمانية أو العربية لـ Elena...',
+                    filled: true,
+                    fillColor: kBg,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FloatingActionButton.small(
+                backgroundColor: kPurple,
+                foregroundColor: Colors.white,
+                onPressed:
+                    _elenaBusy ? null : () => _sendToElena(_elenaInputCtrl.text),
+                child: const Icon(Icons.send, size: 18),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==================== YOUTUBE & DUAL SUBS ====================
 
   String _extractVideoId(String url) {
     final m = RegExp(r'(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})')
@@ -1441,9 +2532,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if ((text.isEmpty && url.contains('youtube.com')) ||
           (text.isEmpty && url.contains('youtu.be'))) {
         final fallback = await _fetchTimedSrtViaExplode(url);
-        if (fallback != null && fallback.isNotEmpty) {
-          text = fallback;
-        }
+        if (fallback != null && fallback.isNotEmpty) text = fallback;
       }
 
       setState(() => _webExtracting = false);
@@ -1476,15 +2565,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            '✅ تم سحب السكربت! اضغط «ترجمة السكربت (AI)» ثم «مشاهدة بترجمة AI».',
-          ),
+          content: Text('✅ تم سحب السكربت! يمكنك الآن ترجمته أو تحليله عبر AI.'),
         ),
       );
     } catch (_) {
-      if (mounted) {
-        setState(() => _webExtracting = false);
-      }
+      if (mounted) setState(() => _webExtracting = false);
     }
   }
 
@@ -1509,9 +2594,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         int enMs = (cap.offset + cap.duration).inMilliseconds;
         if (i + 1 < caps.length) {
           final nextSt = caps[i + 1].offset.inMilliseconds;
-          if (nextSt > stMs && enMs > nextSt) {
-            enMs = nextSt;
-          }
+          if (nextSt > stMs && enMs > nextSt) enMs = nextSt;
         }
         buf.writeln(i + 1);
         buf.writeln('${_formatSrtTime(stMs)} --> ${_formatSrtTime(enMs)}');
@@ -1542,7 +2625,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           const p3 = n => String(n).padStart(3, '0');
           return p2(h) + ':' + p2(m) + ':' + p2(s) + ',' + p3(r);
         }
-
         function cuesToSrt(list) {
           for (let i = 0; i < list.length - 1; i++) {
             if (list[i + 1].st > list[i].st && list[i].en > list[i + 1].st) {
@@ -1553,7 +2635,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             (idx + 1) + '\n' + fmtTime(c.st) + ' --> ' + fmtTime(c.en) + '\n' + c.txt
           ).join('\n\n');
         }
-
         function parseRawToSrt(raw) {
           if (!raw) return '';
           raw = raw.trim();
@@ -1561,8 +2642,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           if (raw.startsWith('{')) {
             try {
               const j = JSON.parse(raw);
-              const events = j.events || [];
-              for (const ev of events) {
+              for (const ev of (j.events || [])) {
                 if (!ev.segs) continue;
                 const txt = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
                 if (!txt) continue;
@@ -1574,8 +2654,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             } catch (_) {}
           }
           try {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(raw, 'text/xml');
+            const doc = new DOMParser().parseFromString(raw, 'text/xml');
             const nodes = doc.getElementsByTagName('text');
             for (let i = 0; i < nodes.length; i++) {
               const t = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
@@ -1588,7 +2667,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           } catch (_) {}
           return '';
         }
-
         try {
           const url = window.location.href;
           const title = (document.title || 'YouTube').replace(' - YouTube', '').trim();
@@ -1610,8 +2688,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             let capUrl = (chosen.baseUrl || '').replace(/\\u0026/g, '&');
             if (capUrl) {
               const resp = await fetch(capUrl + '&fmt=json3');
-              const rawTxt = await resp.text();
-              const srt = parseRawToSrt(rawTxt);
+              const srt = parseRawToSrt(await resp.text());
               if (srt) {
                 SystemChannel.postMessage(JSON.stringify({ title: title, url: url, text: srt }));
                 return;
@@ -1642,6 +2719,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  // ==================== BACKUP & STORAGE ====================
+
   Future<void> _checkClipboardForBridgeJson() async {
     try {
       final data = await Clipboard.getData('text/plain');
@@ -1663,9 +2742,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         looksValid = true;
       }
       if (looksValid && mounted) {
-        setState(() {
-          _detectedClipJson = cleaned;
-        });
+        setState(() => _detectedClipJson = cleaned);
       }
     } catch (_) {}
   }
@@ -1675,12 +2752,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       final archive = Archive();
       final bundle = jsonEncode({
-        'version': 10,
+        'version': 11,
         'exported_at_ms': DateTime.now().millisecondsSinceEpoch,
         'meta': {
           'xp': _xp,
-          'api_key': _apiKey,
-          'api_model': _apiModel,
+          'active_provider': _activeProvider,
+          'provider_keys': _providerKeys,
+          'provider_models': _providerModels,
+          'ai_smart_groups': _aiSmartGroupsRaw,
+          'elena_memory': _elenaMemory,
+          'elena_messages': _elenaMessages.map((e) => e.toJson()).toList(),
         },
         'vocabulary': _vocab.map((e) => e.toJson()).toList(),
         'media': _mediaList.map((e) => e.toJson()).toList(),
@@ -1713,7 +2794,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✅ تم حفظ النسخة الاحتياطية الشاملة (${_vocab.length} كلمة + $audioCount ملف صوتي)!',
+              '✅ تم حفظ النسخة الشاملة (${_vocab.length} كلمة + $audioCount صوت + ذاكرة Elena)!',
             ),
           ),
         );
@@ -1814,10 +2895,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _mediaList = mList;
         _shadows = sList;
         _xp = int.tryParse('${meta['xp'] ?? _xp}') ?? _xp;
-        final k = (meta['api_key'] ?? '').toString();
-        if (k.isNotEmpty) _apiKey = k;
-        final mod = (meta['api_model'] ?? '').toString();
-        if (mod.isNotEmpty) _apiModel = mod;
+        _applyMetaMap(meta);
       });
       await _saveData();
       await LocalStore.saveMedia(_mediaList);
@@ -1826,7 +2904,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✅ تمت استعادة النسخة الاحتياطية: ${_vocab.length} كلمة، ${_shadows.length} جملة، و ${restoredAudioMap.length} ملف صوتي!',
+              '✅ تمت الاستعادة: ${_vocab.length} كلمة، ${_shadows.length} جملة، و ${restoredAudioMap.length} صوت!',
             ),
           ),
         );
@@ -1868,7 +2946,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'ملف ZIP يحفظ كل شيء: الكلمات، المستويات، السكربتات المترجمة، الجمل، وملفات الصوت أوفلاين.',
+                  'ملف ZIP يحفظ كل شيء: الكلمات، الدروس، السكربتات، ذاكرة Elena، مجموعات الدراسة الذكية، وملفات الصوت.',
                   style: TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 const SizedBox(height: 14),
@@ -1894,6 +2972,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   icon: Icons.unarchive,
                   color: kCyan,
                   shadowColor: kCyanDark,
+                  textColor: Colors.black,
                   onPressed: _backupBusy
                       ? null
                       : () {
@@ -1920,6 +2999,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  // ==================== AUDIO & MEDIA ACTIONS ====================
+
   Future<int> _retroLinkAudioToMedia(MediaSourceItem media) async {
     if (media.audioPath.isEmpty) return 0;
     int linked = 0;
@@ -1939,9 +3020,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         linked++;
       }
     }
-    if (linked > 0) {
-      await _saveData();
-    }
+    if (linked > 0) await _saveData();
     return linked;
   }
 
@@ -2005,9 +3084,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       await _audioPlayer.stop();
     } catch (_) {}
-    if (mounted) {
-      setState(() => _playingKey = null);
-    }
+    if (mounted) setState(() => _playingKey = null);
   }
 
   Future<void> _attachLocalAudio(MediaSourceItem media) async {
@@ -2026,9 +3103,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final bytes = await picked.readAsBytes();
         await dest.writeAsBytes(bytes, flush: true);
       }
-      setState(() {
-        media.audioPath = dest.path;
-      });
+      setState(() => media.audioPath = dest.path);
       await LocalStore.saveMedia(_mediaList);
       final linkedCount = await _retroLinkAudioToMedia(media);
       if (mounted) {
@@ -2052,28 +3127,27 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _saveVocabExampleAsShadow(VocabItem v) {
     final ex = v.exampleDe.trim();
     if (ex.isEmpty) return;
-    final exists = _shadows.any(
-      (s) => s.textDe.toLowerCase() == ex.toLowerCase(),
-    );
-    if (exists) {
+    if (_shadows.any((s) => s.textDe.toLowerCase() == ex.toLowerCase())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ℹ️ هذا المثال محفوظ مسبقاً في الشادوينغ.')),
       );
       return;
     }
-    final item = ShadowSentenceItem(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      textDe: ex,
-      textAr: v.exampleAr,
-      mediaId: v.mediaId,
-      mediaTitle: v.displayForm,
-      audioPath: v.audioPath,
-      startMs: v.audioStartMs,
-      endMs: v.audioEndMs,
-      createdAtMs: DateTime.now().millisecondsSinceEpoch,
-    );
     setState(() {
-      _shadows.insert(0, item);
+      _shadows.insert(
+        0,
+        ShadowSentenceItem(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          textDe: ex,
+          textAr: v.exampleAr,
+          mediaId: v.mediaId,
+          mediaTitle: v.displayForm,
+          audioPath: v.audioPath,
+          startMs: v.audioStartMs,
+          endMs: v.audioEndMs,
+          createdAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
     });
     LocalStore.saveShadows(_shadows);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -2081,8 +3155,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _translateScriptViaGemini(MediaSourceItem media) async {
-    if (_apiKey.trim().isEmpty) {
+  Future<void> _translateScriptViaAi(MediaSourceItem media) async {
+    if (!_hasAnyApiKey) {
       _openApiSettingsDialog();
       return;
     }
@@ -2102,77 +3176,46 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     const int batchSize = 30;
     int translatedCount = 0;
+    String lastErr = '';
 
     for (int i = 0; i < cues.length; i += batchSize) {
       final slice = cues.sublist(i, min(i + batchSize, cues.length));
       final sliceText = slice.map((c) => '[${c.index}] ${c.text}').join('\n');
-
       final prompt =
-          '''أنت مترجم لغوي ألماني-عربي محترف. ترجم الأسطر الألمانية التالية بدقة سياقية طبيعية (B2/C1) دون تحريف المعاني.
+          '''أنت مترجم لغوي ألماني-عربي محترف. ترجم الأسطر الألمانية التالية بدقة سياقية طبيعية (B2/C1).
 أرجع النتيجة بصيغة JSON كقائمة كائنات فقط:
-[
-  {"index": 1, "translation": "الترجمة العربية السياقية"}
-]
+{"translations": [{"index": 1, "translation": "الترجمة العربية السياقية"}]}
 
 الأسطر:
 $sliceText''';
 
-      HttpClient? client;
-      try {
-        client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 25);
-        final uri = Uri.https(
-          'generativelanguage.googleapis.com',
-          '/v1beta/models/${_apiModel.trim()}:generateContent',
-          {'key': _apiKey.trim()},
-        );
-        final req = await client.postUrl(uri);
-        req.headers.contentType = ContentType.json;
-        final body = jsonEncode({
-          'contents': [
-            {
-              'parts': [
-                {'text': prompt},
-              ],
-            },
-          ],
-          'generationConfig': {
-            'responseMimeType': 'application/json',
-          },
-        });
-        req.add(utf8.encode(body));
-        final resp = await req.close().timeout(const Duration(seconds: 35));
-        final respBody = await resp.transform(utf8.decoder).join();
-        if (resp.statusCode == 200) {
-          final parsed = jsonDecode(respBody);
-          final candidates = parsed['candidates'];
-          if (candidates is List && candidates.isNotEmpty) {
-            final textOut =
-                (candidates[0]['content']['parts'] as List)[0]['text']
-                    .toString();
-            final cleanJson = _extractJsonPayload(textOut);
-            final List transList = jsonDecode(cleanJson);
-            final transMap = {
-              for (final item in transList)
-                int.tryParse('${item['index']}') ?? 0:
-                    (item['translation'] ?? '').toString().trim()
-            };
-
-            for (final c in slice) {
-              final tr = transMap[c.index];
-              if (tr != null && tr.isNotEmpty) {
-                c.textAr = tr;
-                translatedCount++;
-              }
+      final res = await _callAiWithFailover(prompt: prompt, expectJson: true);
+      if (res.ok) {
+        try {
+          final decoded = jsonDecode(_extractJsonPayload(res.text));
+          final List transList = decoded is List
+              ? decoded
+              : (decoded is Map && decoded['translations'] is List
+                  ? decoded['translations'] as List
+                  : []);
+          final transMap = {
+            for (final item in transList.whereType())
+              int.tryParse('${item['index']}') ?? 0:
+                  (item['translation'] ?? '').toString().trim()
+          };
+          for (final c in slice) {
+            final tr = transMap[c.index];
+            if (tr != null && tr.isNotEmpty) {
+              c.textAr = tr;
+              translatedCount++;
             }
           }
-        }
-      } catch (_) {
-      } finally {
-        client?.close(force: true);
+        } catch (_) {}
+      } else {
+        lastErr = res.error;
       }
       if (!mounted) break;
-      await Future.delayed(const Duration(milliseconds: 600));
+      await Future.delayed(const Duration(milliseconds: 500));
     }
 
     media.cues = cues;
@@ -2186,10 +3229,132 @@ $sliceText''';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '✅ تم الانتهاء! ترجمة ثنائية لـ $translatedCount سطر جاهزة فوق يوتيوب وأوفلاين.',
+            translatedCount > 0
+                ? '✅ تم ترجمة $translatedCount سطر ثنائياً بنجاح!'
+                : '⚠️ فشلت الترجمة: $lastErr',
           ),
         ),
       );
+    }
+  }
+
+  Future<void> _analyzeViaAi(MediaSourceItem media) async {
+    if (!_hasAnyApiKey) {
+      _openApiSettingsDialog();
+      return;
+    }
+    final cues = _parseTimedCues(media.srtText);
+    if (cues.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ لا يوجد سكربت صالح للتحليل.')),
+      );
+      return;
+    }
+
+    const int chunkSize = 35;
+    final List<String> chunks = [];
+    for (int i = 0; i < cues.length; i += chunkSize) {
+      final slice = cues.sublist(i, min(i + chunkSize, cues.length));
+      final buf = StringBuffer();
+      for (final c in slice) {
+        buf.writeln(c.index);
+        buf.writeln(
+          '${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}',
+        );
+        buf.writeln(c.text);
+        buf.writeln();
+      }
+      chunks.add(buf.toString().trim());
+    }
+
+    setState(() {
+      _apiBusy = true;
+      _apiProgressText = '🤖 جاري التحليل الشامل: دفعة 1 من ${chunks.length}...';
+    });
+
+    int successChunks = 0;
+    String lastErr = '';
+    for (int i = 0; i < chunks.length; i++) {
+      if (!mounted) break;
+      setState(() {
+        _apiProgressText =
+            '🤖 جاري التحليل الشامل 100%: دفعة ${i + 1} من ${chunks.length}...';
+      });
+      final res = await _callAiWithFailover(
+        prompt: _buildChunkPrompt(media.title, chunks[i]),
+        expectJson: true,
+      );
+      if (res.ok) {
+        _analyzeOrImport(
+          res.text,
+          commit: true,
+          linkedMediaId: media.id,
+          linkedAudioPath: media.audioPath,
+          linkedMediaTitle: media.title,
+        );
+        successChunks++;
+      } else {
+        lastErr = res.error;
+      }
+      if (i + 1 < chunks.length) {
+        await Future.delayed(const Duration(milliseconds: 800));
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _apiBusy = false;
+        _apiProgressText = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            successChunks > 0
+                ? '✅ اكتمل التحليل ($successChunks / ${chunks.length} دفعة) وتم دمج المفردات!'
+                : '⚠️ تعذّر التحليل: $lastErr',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _applyMetaMap(JsonMap meta) {
+    final ap = (meta['active_provider'] ?? '').toString();
+    if (kProviders.contains(ap)) _activeProvider = ap;
+
+    if (meta['provider_keys'] is Map) {
+      _providerKeys = Map<String, String>.from(
+        (meta['provider_keys'] as Map).map(
+          (k, v) => MapEntry(k.toString(), v.toString()),
+        ),
+      );
+    } else if ((meta['api_key'] ?? '').toString().isNotEmpty) {
+      _providerKeys['gemini'] = meta['api_key'].toString();
+    }
+
+    if (meta['provider_models'] is Map) {
+      final m = Map<String, String>.from(
+        (meta['provider_models'] as Map).map(
+          (k, v) => MapEntry(k.toString(), v.toString()),
+        ),
+      );
+      _providerModels = {...kDefaultModels, ...m};
+    } else if ((meta['api_model'] ?? '').toString().isNotEmpty) {
+      _providerModels['gemini'] = meta['api_model'].toString();
+    }
+
+    if (meta['ai_smart_groups'] is List) {
+      _aiSmartGroupsRaw = (meta['ai_smart_groups'] as List)
+          .whereType()
+          .map((e) => JsonMap.from(e))
+          .toList();
+    }
+    _elenaMemory = (meta['elena_memory'] ?? _elenaMemory).toString();
+    if (meta['elena_messages'] is List) {
+      _elenaMessages = (meta['elena_messages'] as List)
+          .whereType()
+          .map((e) => ChatMessage.fromJson(JsonMap.from(e)))
+          .toList();
     }
   }
 
@@ -2202,9 +3367,7 @@ $sliceText''';
     setState(() {
       _vocab = loaded;
       _xp = int.tryParse('${meta['xp'] ?? 0}') ?? 0;
-      _apiKey = (meta['api_key'] ?? '').toString();
-      final savedModel = (meta['api_model'] ?? '').toString().trim();
-      if (savedModel.isNotEmpty) _apiModel = savedModel;
+      _applyMetaMap(meta);
       _mediaList = media;
       _shadows = shadows;
     });
@@ -2214,8 +3377,12 @@ $sliceText''';
   Future<void> _saveMeta() async {
     await LocalStore.saveMeta({
       'xp': _xp,
-      'api_key': _apiKey,
-      'api_model': _apiModel,
+      'active_provider': _activeProvider,
+      'provider_keys': _providerKeys,
+      'provider_models': _providerModels,
+      'ai_smart_groups': _aiSmartGroupsRaw,
+      'elena_memory': _elenaMemory,
+      'elena_messages': _elenaMessages.map((e) => e.toJson()).toList(),
     });
   }
 
@@ -2224,9 +3391,7 @@ $sliceText''';
     await _saveMeta();
     await LocalStore.saveShadows(_shadows);
     if (!mounted) return;
-    setState(() {
-      _storageOk = ok;
-    });
+    setState(() => _storageOk = ok);
   }
 
   void _addXp(int delta) {
@@ -2265,27 +3430,19 @@ $sliceText''';
   String _buildChunkPrompt(String title, String chunkSrt) {
     final existingLemmas =
         _vocab.map((v) => v.lemma).where((e) => e.isNotEmpty).toSet().join(', ');
-    return '''أنت محلل لغوي ألماني شامل ودقيق لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
-المهمة: حلّل المقطع الموقّت التالي بالكامل واستخرج **كل كلمة ألمانية فريدة حرفياً بنسبة 100% دون أي اختصار أو تجاهل**، وأرجع النتيجة بصيغة JSON فقط.
+    return '''أنت محلل لغوي ألماني شامل ودقيق لتطبيق ARISE THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
+المهمة: حلّل المقطع الموقّت التالي بالكامل واستخرج كل كلمة ألمانية فريدة، وأرجع النتيجة بصيغة JSON فقط.
 
-قواعد التصنيف الصارمة (إلزامية):
-1. استخرج كل كلمة ألمانية فريدة وأرجعها لأصلها (lemma). استبعد فقط أسماء الأعلام وأصوات التردد.
-2. حدّد النوع بدقة في الحقل "type" من هذه القائمة فقط:
-   - "Nomen" (مع أداة التعريف der/die/das والجمع في display_form مثال: "die Erfahrung, -en")
-   - "Trennbares Verb" (للأفعال المنفصلة: افصل البادئة بعلامة | واذكر حرف الجر والحالة الإعرابية إن وجدت مثال: "sich vor|bereiten auf + A")
-   - "Verb" (للأفعال العادية والمنعكسة)
-   - "Adjektiv" (للصفات)
-   - "Adverb" (للظروف)
-   - "Redewendung" (للتعابير الاصطلاحية والعبارات المجازية كوحدة كاملة)
-   - "Ausdruck" (للتراكيب الثابتة)
-3. الترجمة العربية (translation_ar) يجب أن تكون **سياقية دقيقة** حسب معنى الكلمة داخل جملة المقطع وليست حرفية جافة.
-4. فرّق بين المجال العام ("general") والطبي ("medical")، وللمصطلح الطبي أضف المقابل العامي للمريض في medical_lay.
-5. حدّد المستوى اللغوي الدقيق (A1/A2/B1/B2/C1) وعدد التكرار (occurrences).
-6. لكل مفردة: ضع جملة المثال الحقيقية من النص نفسه في example_de وترجمتها في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms.
-7. استخرج أهم 2 إلى 4 جمل نموذجية من هذا المقطع للتدريب الصوتي في shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
-8. احذف أي كلمة موجودة مسبقاً في بنكي: [$existingLemmas]
+القواعد:
+1. استخرج كل كلمة ألمانية فريدة وأرجعها لأصلها (lemma).
+2. حدّد النوع في "type" من: "Nomen", "Trennbares Verb", "Verb", "Adjektiv", "Adverb", "Redewendung", "Ausdruck".
+3. الترجمة العربية (translation_ar) سياقية دقيقة.
+4. فرّق بين "general" و "medical" (مع medical_lay للمصطلح الطبي).
+5. حدّد المستوى (A1/A2/B1/B2/C1) و example_de و example_ar و audio_start_ms و audio_end_ms.
+6. استخرج 2 إلى 4 جمل نموذجية في shadowing_sentences.
+7. استبعد الكلمات الموجودة مسبقاً: [$existingLemmas]
 
-الصيغة المطلوبة تماماً:
+الصيغة:
 {
   "vocabulary": [
     {
@@ -2295,7 +3452,7 @@ $sliceText''';
       "domain": "general",
       "medical_lay": "",
       "level": "B1",
-      "translation_ar": "ينطلق بالسيارة أو وسيلة نقل",
+      "translation_ar": "ينطلق",
       "example_de": "...",
       "example_ar": "...",
       "audio_start_ms": 12000,
@@ -2304,223 +3461,13 @@ $sliceText''';
     }
   ],
   "shadowing_sentences": [
-    {
-      "text_de": "...",
-      "text_ar": "...",
-      "start_ms": 12000,
-      "end_ms": 15500
-    }
+    {"text_de": "...", "text_ar": "...", "start_ms": 12000, "end_ms": 15500}
   ]
 }
 
 عنوان الفيديو: $title
 المقطع الموقّت:
 $chunkSrt''';
-  }
-
-  Future<void> _analyzeViaGeminiApi(MediaSourceItem media) async {
-    if (_apiKey.trim().isEmpty) {
-      _openApiSettingsDialog();
-      return;
-    }
-    final cues = _parseTimedCues(media.srtText);
-    if (cues.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('⚠️ لا يوجد سكربت صالح للتحليل.')),
-      );
-      return;
-    }
-
-    const int chunkSize = 35;
-    final List<String> chunks = [];
-    for (int i = 0; i < cues.length; i += chunkSize) {
-      final slice = cues.sublist(i, min(i + chunkSize, cues.length));
-      final buf = StringBuffer();
-      for (final c in slice) {
-        buf.writeln(c.index);
-        buf.writeln(
-          '${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}',
-        );
-        buf.writeln(c.text);
-        buf.writeln();
-      }
-      chunks.add(buf.toString().trim());
-    }
-
-    setState(() {
-      _apiBusy = true;
-      _apiProgressText = '🤖 جاري التحليل الشامل: دفعة 1 من ${chunks.length}...';
-    });
-
-    int successChunks = 0;
-    for (int i = 0; i < chunks.length; i++) {
-      if (!mounted) break;
-      setState(() {
-        _apiProgressText =
-            '🤖 جاري التحليل الشامل 100%: دفعة ${i + 1} من ${chunks.length}...';
-      });
-      HttpClient? client;
-      try {
-        client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 25);
-        final uri = Uri.https(
-          'generativelanguage.googleapis.com',
-          '/v1beta/models/${_apiModel.trim()}:generateContent',
-          {'key': _apiKey.trim()},
-        );
-        final req = await client.postUrl(uri);
-        req.headers.contentType = ContentType.json;
-        final body = jsonEncode({
-          'contents': [
-            {
-              'parts': [
-                {'text': _buildChunkPrompt(media.title, chunks[i])},
-              ],
-            },
-          ],
-          'generationConfig': {
-            'responseMimeType': 'application/json',
-          },
-        });
-        req.add(utf8.encode(body));
-        final resp = await req.close().timeout(const Duration(seconds: 90));
-        final respBody = await resp.transform(utf8.decoder).join();
-        if (resp.statusCode == 200) {
-          final parsed = jsonDecode(respBody);
-          final candidates = parsed['candidates'];
-          if (candidates is List && candidates.isNotEmpty) {
-            final parts = candidates[0]['content']['parts'];
-            final textOut = (parts is List && parts.isNotEmpty)
-                ? (parts[0]['text'] ?? '').toString()
-                : '';
-            if (textOut.trim().isNotEmpty) {
-              _analyzeOrImport(
-                textOut,
-                commit: true,
-                linkedMediaId: media.id,
-                linkedAudioPath: media.audioPath,
-                linkedMediaTitle: media.title,
-              );
-              successChunks++;
-            }
-          }
-        }
-      } catch (_) {
-      } finally {
-        client?.close(force: true);
-      }
-      if (i + 1 < chunks.length) {
-        await Future.delayed(const Duration(milliseconds: 1200));
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _apiBusy = false;
-        _apiProgressText = '';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            successChunks > 0
-                ? '✅ اكتمل التحليل الشامل ($successChunks / ${chunks.length} دفعة) وتم دمج كل المفردات!'
-                : '⚠️ تعذّر الاتصال بـ Gemini API. تأكد من المفتاح.',
-          ),
-        ),
-      );
-    }
-  }
-
-  void _openApiSettingsDialog() {
-    final keyCtrl = TextEditingController(text: _apiKey);
-    final modelCtrl = TextEditingController(text: _apiModel);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: kCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.of(ctx).viewInsets.bottom + 16,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      '⚙️ إعدادات Gemini API للتحليل والترجمة',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: kCyan,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'يُستخدم المفتاح للتحليل الشامل للمقاطع وترجمة السكربتات ثنائياً.',
-                      style: TextStyle(fontSize: 12, color: Colors.white60),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: keyCtrl,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'Gemini API Key (من Google AI Studio)',
-                        filled: true,
-                        fillColor: kBg,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: modelCtrl,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'اسم النموذج (مثال: gemini-2.5-flash)',
-                        filled: true,
-                        fillColor: kBg,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    DuoButton(
-                      label: 'حفظ الإعدادات',
-                      icon: Icons.save,
-                      color: kGreen,
-                      shadowColor: kGreenDark,
-                      onPressed: () {
-                        setState(() {
-                          _apiKey = keyCtrl.text.trim();
-                          _apiModel = modelCtrl.text.trim().isEmpty
-                              ? 'gemini-2.5-flash'
-                              : modelCtrl.text.trim();
-                        });
-                        _saveMeta();
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('✅ تم حفظ الإعدادات بنجاح'),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _exportJson() async {
@@ -2562,9 +3509,7 @@ $chunkSrt''';
     final exArCtrl = TextEditingController(text: editTarget?.exampleAr ?? '');
     final layCtrl = TextEditingController(text: editTarget?.medicalLay ?? '');
     String selectedType = editTarget?.type ?? 'Nomen';
-    if (!kWordTypes.contains(selectedType)) {
-      selectedType = 'Nomen';
-    }
+    if (!kWordTypes.contains(selectedType)) selectedType = 'Nomen';
     String selectedLevel = editTarget?.level ?? 'B1';
     if (!['A1', 'A2', 'B1', 'B2', 'C1'].contains(selectedLevel)) {
       selectedLevel = 'B1';
@@ -2871,26 +3816,28 @@ $chunkSrt''';
                               editTarget.exampleAr = exArCtrl.text.trim();
                             });
                           } else {
-                            final item = VocabItem(
-                              id: DateTime.now()
-                                  .microsecondsSinceEpoch
-                                  .toString(),
-                              lemma: de.toLowerCase(),
-                              displayForm: de,
-                              type: selectedType,
-                              domain: isMed ? 'medical' : 'general',
-                              medicalLay: layCtrl.text.trim(),
-                              level: selectedLevel,
-                              translationAr: arCtrl.text.trim(),
-                              exampleDe: exDeCtrl.text.trim(),
-                              exampleAr: exArCtrl.text.trim(),
-                              mediaId: prefillMediaId ?? '',
-                              audioPath: prefillAudioPath ?? '',
-                              audioStartMs: prefillStartMs,
-                              audioEndMs: prefillEndMs,
-                            );
                             setState(() {
-                              _vocab.insert(0, item);
+                              _vocab.insert(
+                                0,
+                                VocabItem(
+                                  id: DateTime.now()
+                                      .microsecondsSinceEpoch
+                                      .toString(),
+                                  lemma: de.toLowerCase(),
+                                  displayForm: de,
+                                  type: selectedType,
+                                  domain: isMed ? 'medical' : 'general',
+                                  medicalLay: layCtrl.text.trim(),
+                                  level: selectedLevel,
+                                  translationAr: arCtrl.text.trim(),
+                                  exampleDe: exDeCtrl.text.trim(),
+                                  exampleAr: exArCtrl.text.trim(),
+                                  mediaId: prefillMediaId ?? '',
+                                  audioPath: prefillAudioPath ?? '',
+                                  audioStartMs: prefillStartMs,
+                                  audioEndMs: prefillEndMs,
+                                ),
+                              );
                             });
                           }
                           _saveData();
@@ -3053,9 +4000,7 @@ $chunkSrt''';
   }
 
   void _deleteItem(VocabItem item) {
-    setState(() {
-      _vocab.remove(item);
-    });
+    setState(() => _vocab.remove(item));
     _saveData();
     _prepareTrainingRound();
   }
@@ -3067,9 +4012,7 @@ $chunkSrt''';
     if (_trainingLevelFilter != 'ALL') {
       list = list.where((v) => v.level == _trainingLevelFilter).toList();
     }
-    if (_dueOnlyTraining) {
-      list = list.where((v) => v.isDue).toList();
-    }
+    if (_dueOnlyTraining) list = list.where((v) => v.isDue).toList();
     if (_trainingMode == 2) {
       list = list.where((v) => v.article != null).toList();
     } else if (_trainingMode == 3) {
@@ -3089,10 +4032,8 @@ $chunkSrt''';
       _wrongPairNote = null;
       return;
     }
-
     if (_trainingMode == 1) {
-      final idx = _cardIndex % pool.length;
-      final current = pool[idx];
+      final current = pool[_cardIndex % pool.length];
       final correct =
           current.translationAr.isEmpty ? '—' : current.translationAr;
       final distractors = _vocab
@@ -3104,12 +4045,10 @@ $chunkSrt''';
           .toSet()
           .toList();
       distractors.shuffle(_rng);
-      final List<String> opts = [correct, ...distractors.take(3)];
-      opts.shuffle(_rng);
+      final opts = [correct, ...distractors.take(3)]..shuffle(_rng);
       _quizOptions = opts;
     } else if (_trainingMode == 3) {
-      final copy = VocabList.from(pool);
-      copy.shuffle(_rng);
+      final copy = VocabList.from(pool)..shuffle(_rng);
       _matchPool = copy.take(min(4, copy.length)).toList();
       _pickedDeId = null;
       _pickedArId = null;
@@ -3353,23 +4292,24 @@ $chunkSrt''';
   }
 
   bool _saveCueAsShadow(MediaSourceItem media, TimedCue cue) {
-    final exists = _shadows.any(
-      (s) => s.textDe.toLowerCase() == cue.text.toLowerCase(),
-    );
-    if (exists) return false;
-    final item = ShadowSentenceItem(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      textDe: cue.text,
-      textAr: cue.textAr,
-      mediaId: media.id,
-      mediaTitle: media.title,
-      audioPath: media.audioPath,
-      startMs: cue.startMs,
-      endMs: cue.endMs,
-      createdAtMs: DateTime.now().millisecondsSinceEpoch,
-    );
+    if (_shadows.any((s) => s.textDe.toLowerCase() == cue.text.toLowerCase())) {
+      return false;
+    }
     setState(() {
-      _shadows.insert(0, item);
+      _shadows.insert(
+        0,
+        ShadowSentenceItem(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          textDe: cue.text,
+          textAr: cue.textAr,
+          mediaId: media.id,
+          mediaTitle: media.title,
+          audioPath: media.audioPath,
+          startMs: cue.startMs,
+          endMs: cue.endMs,
+          createdAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
     });
     LocalStore.saveShadows(_shadows);
     return true;
@@ -3447,11 +4387,6 @@ $chunkSrt''';
                           ),
                         ],
                       ),
-                      const Text(
-                        'اضغط على أي كلمة لإضافتها للبنك، أو احفظ الجملة للتدريب الصوتي:',
-                        style: TextStyle(fontSize: 11, color: Colors.white60),
-                      ),
-                      const SizedBox(height: 8),
                       if (currentCue == null)
                         const Expanded(
                           child: Center(
@@ -3572,7 +4507,6 @@ $chunkSrt''';
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: kGold,
-                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
@@ -3720,9 +4654,7 @@ $chunkSrt''';
               setState(() => _shadowCountdownSec = 0);
               if (_shadowAutoLoop && _shadows.isNotEmpty) {
                 final cur = _shadows[_shadowIdx % _shadows.length];
-                if (cur.id == s.id) {
-                  _startShadowPlaybackWithCountdown(cur);
-                }
+                if (cur.id == s.id) _startShadowPlaybackWithCountdown(cur);
               }
             } else {
               setState(() => _shadowCountdownSec--);
@@ -3752,7 +4684,7 @@ $chunkSrt''';
     if (_shadows.isEmpty) {
       return const Center(
         child: Text(
-          '🎧 لا توجد جمل شادوينغ بعد\nاحفظ جملة من أي درس للتدريب الصوتي هنا',
+          '🎧 لا توجد جمل شادوينغ بعد\nاحفظ جملة من أي درس أو من Elena للتدريب هنا',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white54),
         ),
@@ -3990,6 +4922,7 @@ $chunkSrt''';
                   label: 'جيد',
                   color: kCyan,
                   shadowColor: kCyanDark,
+                  textColor: Colors.black,
                   onPressed: () => _rateShadow(s, 1),
                 ),
               ),
@@ -4220,14 +5153,13 @@ $chunkSrt''';
                   onPressed: ctrl == null
                       ? null
                       : () async {
-                          if (await ctrl.canGoBack()) {
-                            await ctrl.goBack();
-                          }
+                          if (await ctrl.canGoBack()) await ctrl.goBack();
                         },
                 ),
                 Expanded(
                   child: DuoButton(
-                    label: _aiOverlayEnabled ? 'ترجمة AI: ON' : 'ترجمة AI فوق الفيديو',
+                    label:
+                        _aiOverlayEnabled ? 'ترجمة AI: ON' : 'ترجمة AI فوق الفيديو',
                     icon: Icons.subtitles,
                     color: _aiOverlayEnabled ? kPurple : kCard,
                     shadowColor: _aiOverlayEnabled ? kPurpleDark : kBorder,
@@ -4324,8 +5256,6 @@ $chunkSrt''';
                           minHeight: 30,
                         ),
                         padding: EdgeInsets.zero,
-                        tooltip:
-                            _aiOverlayHideAr ? 'إظهار العربي' : 'إخفاء العربي',
                         icon: Icon(
                           _aiOverlayHideAr
                               ? Icons.visibility_off
@@ -4487,7 +5417,7 @@ $chunkSrt''';
                                     fontSize: 10.5,
                                     onPressed: _apiBusy
                                         ? null
-                                        : () => _translateScriptViaGemini(m),
+                                        : () => _translateScriptViaAi(m),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -4502,7 +5432,7 @@ $chunkSrt''';
                                     fontSize: 10.5,
                                     onPressed: _apiBusy
                                         ? null
-                                        : () => _analyzeViaGeminiApi(m),
+                                        : () => _analyzeViaAi(m),
                                   ),
                                 ),
                               ],
@@ -4559,6 +5489,8 @@ $chunkSrt''';
       ],
     );
   }
+
+  // ==================== MAP & TRAINING ====================
 
   void _launchTrainingFromNode({required String level, bool medical = false}) {
     setState(() {
@@ -4840,6 +5772,178 @@ $chunkSrt''';
     );
   }
 
+  Widget _buildSmartStudyView() {
+    final groups = _buildSmartStudyGroups();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                showCheckmark: false,
+                label: const Center(child: Text('الكل', style: TextStyle(fontSize: 11))),
+                selected: _smartFilterTab == 0,
+                onSelected: (_) => setState(() => _smartFilterTab = 0),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: ChoiceChip(
+                showCheckmark: false,
+                label: const Center(child: Text('عائلات الأفعال', style: TextStyle(fontSize: 11))),
+                selected: _smartFilterTab == 1,
+                onSelected: (_) => setState(() => _smartFilterTab = 1),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: ChoiceChip(
+                showCheckmark: false,
+                label: const Center(child: Text('مترادفات / AI', style: TextStyle(fontSize: 11))),
+                selected: _smartFilterTab == 2,
+                onSelected: (_) => setState(() => _smartFilterTab = 2),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        DuoButton(
+          label: _apiBusy
+              ? 'جاري التجميع الذكي...'
+              : '✨ تجميع بنكك في مجموعات مترادفات عبر AI',
+          icon: Icons.auto_awesome,
+          color: kPurple,
+          shadowColor: kPurpleDark,
+          verticalPadding: 9,
+          fontSize: 11.5,
+          onPressed: _apiBusy ? null : _generateAiSmartGroups,
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: groups.isEmpty
+              ? const Center(
+                  child: Text(
+                    '🧠 لا توجد مجموعات مترابطة بعد.\nأضف مزيداً من الأفعال والكلمات أو اضغط «تجميع عبر AI».',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, height: 1.5),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: groups.length,
+                  itemBuilder: (_, i) {
+                    final g = groups[i];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: g.category == 'ai'
+                              ? kPurple
+                              : (g.category == 'verb_family' ? kCyan : kGold),
+                          width: 1.3,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            g.title,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            g.subtitle,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white60,
+                            ),
+                          ),
+                          const Divider(color: kBorder, height: 16),
+                          for (final item in g.items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.displayForm,
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: kCyan,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      item.translationAr.isEmpty
+                                          ? '—'
+                                          : item.translationAr,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: kGold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DuoButton(
+                                  label: 'صعب',
+                                  color: kRed,
+                                  shadowColor: kRedDark,
+                                  verticalPadding: 7,
+                                  fontSize: 11,
+                                  onPressed: () => _masterSmartGroup(g, 0),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: DuoButton(
+                                  label: 'جيد',
+                                  color: kCyan,
+                                  shadowColor: kCyanDark,
+                                  textColor: Colors.black,
+                                  verticalPadding: 7,
+                                  fontSize: 11,
+                                  onPressed: () => _masterSmartGroup(g, 1),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: DuoButton(
+                                  label: 'أتممت المجموعة ✅',
+                                  color: kGreen,
+                                  shadowColor: kGreenDark,
+                                  verticalPadding: 7,
+                                  fontSize: 11,
+                                  onPressed: () => _masterSmartGroup(g, 2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTrainingTab() {
     final pool = _trainingPool;
     final progress =
@@ -4860,116 +5964,48 @@ $chunkSrt''';
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: ChoiceChip(
-                  showCheckmark: false,
-                  label: const Center(child: Text('SRS')),
-                  selected: _trainingMode == 0,
-                  onSelected: (_) {
-                    setState(() {
-                      _trainingMode = 0;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: ChoiceChip(
-                  showCheckmark: false,
-                  label: const Center(child: Text('اختيار')),
-                  selected: _trainingMode == 1,
-                  onSelected: (_) {
-                    setState(() {
-                      _trainingMode = 1;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: ChoiceChip(
-                  showCheckmark: false,
-                  label: const Center(child: Text('الأداة')),
-                  selected: _trainingMode == 2,
-                  onSelected: (_) {
-                    setState(() {
-                      _trainingMode = 2;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: ChoiceChip(
-                  showCheckmark: false,
-                  label: const Center(child: Text('توصيل')),
-                  selected: _trainingMode == 3,
-                  onSelected: (_) {
-                    setState(() {
-                      _trainingMode = 3;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                FilterChip(
-                  showCheckmark: false,
-                  label: const Text('طبي فقط 🩺'),
-                  selected: _filterMedicalOnly,
-                  onSelected: (v) {
-                    setState(() {
-                      _filterMedicalOnly = v;
-                      _cardIndex = 0;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-                const SizedBox(width: 6),
-                FilterChip(
-                  showCheckmark: false,
-                  label: const Text('المستحق ⏰'),
-                  selected: _dueOnlyTraining,
-                  onSelected: (v) {
-                    setState(() {
-                      _dueOnlyTraining = v;
-                      _cardIndex = 0;
-                      _showAnswer = false;
-                      _selectedAnswer = null;
-                    });
-                    _prepareTrainingRound();
-                  },
-                ),
-                const SizedBox(width: 6),
-                for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
+                for (final entry in [
+                  {'i': 0, 'l': 'SRS'},
+                  {'i': 4, 'l': '🧠 دراسة ذكية'},
+                  {'i': 1, 'l': 'اختيار'},
+                  {'i': 2, 'l': 'الأداة'},
+                  {'i': 3, 'l': 'توصيل'},
+                ]) ...[
                   ChoiceChip(
                     showCheckmark: false,
-                    label: Text(lvl == 'ALL' ? 'الكل' : lvl),
-                    selected: _trainingLevelFilter == lvl,
+                    label: Text(entry['l'] as String),
+                    selected: _trainingMode == entry['i'],
                     onSelected: (_) {
                       setState(() {
-                        _trainingLevelFilter = lvl;
+                        _trainingMode = entry['i'] as int;
+                        _showAnswer = false;
+                        _selectedAnswer = null;
+                      });
+                      _prepareTrainingRound();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+          if (_trainingMode != 4) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilterChip(
+                    showCheckmark: false,
+                    label: const Text('طبي فقط 🩺'),
+                    selected: _filterMedicalOnly,
+                    onSelected: (v) {
+                      setState(() {
+                        _filterMedicalOnly = v;
                         _cardIndex = 0;
                         _showAnswer = false;
                         _selectedAnswer = null;
@@ -4977,11 +6013,43 @@ $chunkSrt''';
                       _prepareTrainingRound();
                     },
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
+                  FilterChip(
+                    showCheckmark: false,
+                    label: const Text('المستحق ⏰'),
+                    selected: _dueOnlyTraining,
+                    onSelected: (v) {
+                      setState(() {
+                        _dueOnlyTraining = v;
+                        _cardIndex = 0;
+                        _showAnswer = false;
+                        _selectedAnswer = null;
+                      });
+                      _prepareTrainingRound();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(lvl == 'ALL' ? 'الكل' : lvl),
+                      selected: _trainingLevelFilter == lvl,
+                      onSelected: (_) {
+                        setState(() {
+                          _trainingLevelFilter = lvl;
+                          _cardIndex = 0;
+                          _showAnswer = false;
+                          _selectedAnswer = null;
+                        });
+                        _prepareTrainingRound();
+                      },
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -5007,21 +6075,25 @@ $chunkSrt''';
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: pool.isEmpty
-                ? const Center(
-                    child: Text(
-                      'لا توجد كلمات مطابقة لخيارات التدريب الحالية.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white60),
-                    ),
-                  )
-                : _trainingMode == 0
-                    ? _buildSrsCard(pool[_cardIndex % pool.length])
-                    : _trainingMode == 1
-                        ? _buildQuizCard(pool[_cardIndex % pool.length])
-                        : _trainingMode == 2
-                            ? _buildArticleCard(pool[_cardIndex % pool.length])
-                            : _buildMatchCard(),
+            child: _trainingMode == 4
+                ? _buildSmartStudyView()
+                : (pool.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'لا توجد كلمات مطابقة لخيارات التدريب الحالية.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white60),
+                        ),
+                      )
+                    : _trainingMode == 0
+                        ? _buildSrsCard(pool[_cardIndex % pool.length])
+                        : _trainingMode == 1
+                            ? _buildQuizCard(pool[_cardIndex % pool.length])
+                            : _trainingMode == 2
+                                ? _buildArticleCard(
+                                    pool[_cardIndex % pool.length],
+                                  )
+                                : _buildMatchCard()),
           ),
         ],
       ),
@@ -5200,6 +6272,7 @@ $chunkSrt''';
                   label: 'جيد',
                   color: kCyan,
                   shadowColor: kCyanDark,
+                  textColor: Colors.black,
                   onPressed: () => _rateCard(item, 1),
                 ),
               ),
@@ -5415,6 +6488,7 @@ $chunkSrt''';
                             : (picked ? kCyan : kCard),
                         shadowColor:
                             done ? kBg : (picked ? kCyanDark : kBorder),
+                        textColor: picked ? Colors.black : Colors.white,
                         onPressed: done
                             ? null
                             : () {
@@ -5791,6 +6865,7 @@ $chunkSrt''';
     final pages = [
       _buildMapTab(),
       _buildTrainingTab(),
+      _buildElenaTab(),
       _buildMediaTab(),
       _buildVocabList(medicalOnly: true),
       _buildVocabList(medicalOnly: false),
@@ -5810,10 +6885,10 @@ $chunkSrt''';
         ),
         actions: [
           IconButton(
-            tooltip: 'إعدادات Gemini API',
+            tooltip: 'إعدادات Multi-AI',
             icon: Icon(
               Icons.settings,
-              color: _apiKey.isNotEmpty ? kGreen : Colors.white70,
+              color: _hasAnyApiKey ? kGreen : Colors.white70,
             ),
             onPressed: _openApiSettingsDialog,
           ),
@@ -5917,7 +6992,7 @@ $chunkSrt''';
                 _showAnswer = false;
                 _selectedAnswer = null;
                 _prepareTrainingRound();
-              } else if (i == 2 && _mediaSubTab == 0) {
+              } else if (i == 3 && _mediaSubTab == 0) {
                 _ensureWebViewInit();
               }
             });
@@ -5926,8 +7001,8 @@ $chunkSrt''';
           backgroundColor: kBg,
           selectedItemColor: kCyan,
           unselectedItemColor: Colors.white54,
-          selectedFontSize: 11,
-          unselectedFontSize: 10,
+          selectedFontSize: 10,
+          unselectedFontSize: 9.5,
           items: [
             const BottomNavigationBarItem(
               icon: Icon(Icons.account_tree),
@@ -5936,6 +7011,10 @@ $chunkSrt''';
             const BottomNavigationBarItem(
               icon: Icon(Icons.sports_esports),
               label: 'تدريب',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.forum),
+              label: 'Elena',
             ),
             const BottomNavigationBarItem(
               icon: Icon(Icons.play_circle_fill),
