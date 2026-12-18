@@ -28,26 +28,113 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create project and add packages
+      - name: Create project and configure yt-dlp
         run: |
-          flutter create --org com.ahmedonesy --project-name the_system_v8 build_app
+          flutter create --org com.ahmedonesy --project-name the_system_v9 build_app
           cd build_app
           flutter pub add webview_flutter audioplayers file_picker youtube_explode_dart archive
           cp ../lib/main.dart lib/main.dart
+
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           grep -q 'android.permission.INTERNET' "$MANIFEST" || \
             sed -i '0,/<application/{s|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|}' "$MANIFEST"
+          grep -q 'extractNativeLibs' "$MANIFEST" || \
+            sed -i 's|<application|<application android:extractNativeLibs="true"|' "$MANIFEST"
           grep -q 'EnableImpeller' "$MANIFEST" || \
             sed -i 's|</application>|        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>\n    </application>|' "$MANIFEST"
+
+          APP_GRADLE="android/app/build.gradle.kts"
+          if [ -f "$APP_GRADLE" ]; then
+            cat << 'EOF' >> "$APP_GRADLE"
+
+          dependencies {
+              implementation("io.github.junkfood02.youtubedl-android:library:0.17.2")
+          }
+          EOF
+            sed -i 's|android {|android {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }|' "$APP_GRADLE"
+          else
+            APP_GRADLE="android/app/build.gradle"
+            cat << 'EOF' >> "$APP_GRADLE"
+
+          dependencies {
+              implementation 'io.github.junkfood02.youtubedl-android:library:0.17.2'
+          }
+          EOF
+          fi
+
+          KT_DIR="android/app/src/main/kotlin/com/ahmedonesy/the_system_v9"
+          mkdir -p "$KT_DIR"
+          cat << 'EOF' > "$KT_DIR/MainActivity.kt"
+          package com.ahmedonesy.the_system_v9
+
+          import android.os.Handler
+          import android.os.Looper
+          import com.yausername.youtubedl_android.YoutubeDL
+          import com.yausername.youtubedl_android.YoutubeDLRequest
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+          import java.io.File
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "com.ahmedonesy.the_system/ytdlp"
+              private var ytdlReady = false
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "downloadAudio") {
+                              val url = call.argument<String>("url") ?: ""
+                              val outPath = call.argument<String>("outPath") ?: ""
+                              if (url.isEmpty() || outPath.isEmpty()) {
+                                  result.error("ARG_ERR", "Missing url or outPath", null)
+                                  return@setMethodCallHandler
+                              }
+                              Thread {
+                                  try {
+                                      if (!ytdlReady) {
+                                          YoutubeDL.getInstance().init(application)
+                                          ytdlReady = true
+                                      }
+                                      val outFile = File(outPath)
+                                      if (outFile.exists()) outFile.delete()
+                                      val req = YoutubeDLRequest(url)
+                                      req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
+                                      req.addOption("--no-playlist")
+                                      req.addOption("--no-mtime")
+                                      req.addOption("-o", outPath)
+                                      YoutubeDL.getInstance().execute(req)
+                                      val ok = outFile.exists() && outFile.length() > 1024
+                                      Handler(Looper.getMainLooper()).post {
+                                          if (ok) {
+                                              result.success(outPath)
+                                          } else {
+                                              result.error("DL_ERR", "Output file not created", null)
+                                          }
+                                      }
+                                  } catch (e: Exception) {
+                                      Handler(Looper.getMainLooper()).post {
+                                          result.error("YTDL_ERR", e.message ?: "Download failed", null)
+                                      }
+                                  }
+                              }.start()
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+          }
+          EOF
 
       - name: Build release APK
         working-directory: build_app
         run: |
           flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v8.apk
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/the-system-v9.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: build_app/build/app/outputs/flutter-apk/the-system-v8.apk
+          path: build_app/build/app/outputs/flutter-apk/the-system-v9.apk
           archive: false
