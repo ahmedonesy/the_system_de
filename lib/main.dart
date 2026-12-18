@@ -683,8 +683,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _attachLocalAudio(MediaSourceItem media) async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
-      final picked = result?.files.single;
+      final picked = await FilePicker.pickFile(type: FileType.audio);
       if (picked == null) return;
       final dir = await LocalStore.getAudioDir();
       if (dir == null) return;
@@ -694,10 +693,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final path = picked.path;
       if (path != null && path.isNotEmpty) {
         await File(path).copy(dest.path);
-      } else if (picked.bytes != null) {
-        await dest.writeAsBytes(picked.bytes!, flush: true);
       } else {
-        return;
+        final bytes = await picked.readAsBytes();
+        await dest.writeAsBytes(bytes, flush: true);
       }
       setState(() {
         media.audioPath = dest.path;
@@ -768,7 +766,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     })();
   ''';
 
-  void _ensureWebViewInit({String initialUrl = '[https://m.youtube.com](https://m.youtube.com)'}) {
+  void _ensureWebViewInit() {
     if (_webCtrl != null) return;
     try {
       final ctrl = WebViewController()
@@ -789,7 +787,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         );
       _webCtrl = ctrl;
       _webError = null;
-      ctrl.loadRequest(Uri.parse(initialUrl));
+      ctrl.loadRequest(Uri.https('m.youtube.com', '/'));
     } catch (_) {
       _webCtrl = null;
       _webError = 'تعذّر تشغيل المتصفح الداخلي على هذا الجهاز.';
@@ -1183,8 +1181,10 @@ ${media.srtText}''';
     try {
       client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 25);
-      final uri = Uri.parse(
-        '[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){_apiModel.trim()}:generateContent?key=${_apiKey.trim()}',
+      final uri = Uri.https(
+        'generativelanguage.googleapis.com',
+        '/v1beta/models/${_apiModel.trim()}:generateContent',
+        {'key': _apiKey.trim()},
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
