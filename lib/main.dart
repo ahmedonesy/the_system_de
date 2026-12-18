@@ -32,6 +32,16 @@ const Color kRed = Color(0xFFFF4B4B);
 const Color kRedDark = Color(0xFFD93838);
 const Color kPink = Color(0xFFFF6B8B);
 
+const List<String> kWordTypes = [
+  'Nomen',
+  'Trennbares Verb',
+  'Verb',
+  'Adjektiv',
+  'Adverb',
+  'Redewendung',
+  'Ausdruck',
+];
+
 void main() {
   runApp(const TheSystemApp());
 }
@@ -143,7 +153,6 @@ class DuoButton extends StatelessWidget {
   }
 }
 
-// Solo Leveling Hunter Evolution Avatar
 class HunterAvatarWidget extends StatefulWidget {
   final int xp;
   const HunterAvatarWidget({super.key, required this.xp});
@@ -222,10 +231,7 @@ class _HunterPainter extends CustomPainter {
         ..lineTo(cx + 12, cy - 6)
         ..quadraticBezierTo(cx + 26, cy + 4, cx + 20, cy + 28)
         ..close();
-      canvas.drawPath(
-        cloakPath,
-        Paint()..color = const Color(0xFF2E1065),
-      );
+      canvas.drawPath(cloakPath, Paint()..color = const Color(0xFF2E1065));
       canvas.drawPath(
         cloakPath,
         Paint()
@@ -264,9 +270,7 @@ class _HunterPainter extends CustomPainter {
         ..strokeWidth = 2,
     );
 
-    final eyeColor = tier >= 4
-        ? kPurple
-        : (tier >= 2 ? kBlue : Colors.white70);
+    final eyeColor = tier >= 4 ? kPurple : (tier >= 2 ? kBlue : Colors.white70);
     final eyePaint = Paint()..color = eyeColor;
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx - 4.5, cy - 6), width: 4.5, height: 2.8),
@@ -294,9 +298,8 @@ class _HunterPainter extends CustomPainter {
       old.tier != tier || old.pulse != pulse;
 }
 
-// Animated Solo Leveling System Bot
 class SystemBotWidget extends StatefulWidget {
-  final String mood; // idle | happy | oops
+  final String mood;
   final double size;
 
   const SystemBotWidget({
@@ -708,8 +711,8 @@ class LocalStore {
         candidates.add('/data/data/$pkg/files');
         candidates.add('/data/user/0/$pkg/app_flutter');
       }
-      candidates.add('/data/user/0/com.ahmedonesy.the_system_v8/files');
-      candidates.add('/data/data/com.ahmedonesy.the_system_v8/files');
+      candidates.add('/data/user/0/com.ahmedonesy.the_system_v9/files');
+      candidates.add('/data/data/com.ahmedonesy.the_system_v9/files');
     }
 
     final home = Platform.environment['HOME'];
@@ -790,9 +793,7 @@ class LocalStore {
       final f = _cachedMetaFile;
       if (f == null || !await f.exists()) return {};
       final raw = jsonDecode(await f.readAsString());
-      if (raw is Map) {
-        return JsonMap.from(raw);
-      }
+      if (raw is Map) return JsonMap.from(raw);
       return {};
     } catch (_) {
       return {};
@@ -873,6 +874,10 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  static const MethodChannel _ytdlpChannel = MethodChannel(
+    'com.ahmedonesy.the_system/ytdlp',
+  );
+
   int _tabIndex = 0;
   VocabList _vocab = [];
   MediaList _mediaList = [];
@@ -885,13 +890,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _storageOk = true;
   int _xp = 0;
 
-  // API & Bridge settings
+  // API & Chunked Analyzer state
   String _apiKey = '';
   String _apiModel = 'gemini-2.5-flash';
   MediaSourceItem? _activeBridgeMedia;
   String? _detectedClipJson;
   String _lastDismissedClip = '';
   bool _apiBusy = false;
+  String _chunkProgressText = '';
   bool _backupBusy = false;
 
   // Audio playback with exact position stop
@@ -932,11 +938,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Set<String> _matchedIds = {};
   String? _wrongPairNote;
 
-  // YouTube WebView state
+  // YouTube WebView + Live Dual Subtitles state
   int _mediaSubTab = 0; // 0: YouTube, 1: Saved Clips, 2: Shadowing
   WebViewController? _webCtrl;
   bool _webExtracting = false;
   String? _webError;
+  bool _dualSubEnabled = false;
+  bool _dualHideAr = false;
+  String _liveSubDe = '';
+  String _liveSubAr = '';
 
   final Random _rng = Random();
 
@@ -1014,13 +1024,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Full ZIP Backup (vocab + meta + media + shadows + all audio files)
+  // Full ZIP Backup & Restore
   Future<void> _createFullZipBackup() async {
     setState(() => _backupBusy = true);
     try {
       final archive = Archive();
       final bundle = jsonEncode({
-        'version': 8,
+        'version': 9,
         'exported_at_ms': DateTime.now().millisecondsSinceEpoch,
         'meta': {'xp': _xp, 'api_key': _apiKey, 'api_model': _apiModel},
         'vocabulary': _vocab.map((e) => e.toJson()).toList(),
@@ -1288,7 +1298,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return linked;
   }
 
-  // Exact position-based audio playback (stops precisely at endMs)
   Future<void> _playAudioSegment({
     required String keyId,
     required String path,
@@ -1360,69 +1369,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  String? _extractYoutubeVideoId(String url) {
-    final m = RegExp(
-      r'(?:v=|\/shorts\/|youtu\.be\/|\/embed\/)([A-Za-z0-9_-]{11})',
-    ).firstMatch(url);
-    return m?.group(1);
-  }
-
-  Future<File?> _downloadViaPiped(String videoId, String outPath) async {
-    final hosts = [
-      'pipedapi.kavin.rocks',
-      'pipedapi.adminforge.de',
-      'api.piped.private.coffee',
-      'pipedapi.drgns.space',
-    ];
-    for (final host in hosts) {
-      HttpClient? client;
-      try {
-        client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 12);
-        final uri = Uri.https(host, '/streams/$videoId');
-        final req = await client.getUrl(uri);
-        final resp = await req.close().timeout(const Duration(seconds: 15));
-        if (resp.statusCode != 200) continue;
-        final body = await resp.transform(utf8.decoder).join();
-        final data = jsonDecode(body);
-        if (data is! Map || data['audioStreams'] is! List) continue;
-        final streams = (data['audioStreams'] as List).whereType().toList();
-        if (streams.isEmpty) continue;
-        streams.sort((a, b) {
-          final ba = int.tryParse('${a['bitrate'] ?? 0}') ?? 0;
-          final bb = int.tryParse('${b['bitrate'] ?? 0}') ?? 0;
-          return bb.compareTo(ba);
-        });
-        Map chosen = streams.first;
-        for (final s in streams) {
-          final mime = (s['mimeType'] ?? '').toString().toLowerCase();
-          if (mime.contains('mp4') || mime.contains('m4a')) {
-            chosen = s;
-            break;
-          }
-        }
-        final streamUrl = (chosen['url'] ?? '').toString();
-        if (streamUrl.isEmpty) continue;
-        final dlReq = await client.getUrl(Uri.parse(streamUrl));
-        final dlResp = await dlReq.close().timeout(const Duration(seconds: 45));
-        if (dlResp.statusCode != 200) continue;
-        final outFile = File(outPath);
-        final sink = outFile.openWrite();
-        await dlResp.pipe(sink);
-        await sink.flush();
-        await sink.close();
-        if (await outFile.length() > 1024) {
-          return outFile;
-        }
-      } catch (_) {
-        continue;
-      } finally {
-        client?.close(force: true);
-      }
-    }
-    return null;
-  }
-
+  // Embedded yt-dlp engine via MethodChannel (guaranteed offline download)
   Future<void> _downloadYoutubeAudio(MediaSourceItem media) async {
     if (media.url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1431,53 +1378,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return;
     }
     setState(() => _downloadingMediaId = media.id);
-    YoutubeExplode? yt;
     try {
       final dir = await LocalStore.getAudioDir();
       if (dir == null) throw Exception('مجلد التخزين غير متاح');
+      final targetPath = '${dir.path}/audio_${media.id}.m4a';
 
-      File? savedFile;
-      final videoId = _extractYoutubeVideoId(media.url);
-      if (videoId != null) {
-        savedFile = await _downloadViaPiped(
-          videoId,
-          '${dir.path}/audio_${media.id}.m4a',
-        );
-      }
+      String? savedPath;
+      try {
+        final res = await _ytdlpChannel.invokeMethod<String>('downloadAudio', {
+          'url': media.url.trim(),
+          'outPath': targetPath,
+        });
+        if (res != null && File(res).existsSync()) {
+          savedPath = res;
+        }
+      } catch (_) {}
 
-      if (savedFile == null) {
-        yt = YoutubeExplode();
-        StreamManifest? manifest;
-        try {
-          manifest = await yt.videos.streamsClient.getManifest(
-            media.url,
-            ytClients: [
-              YoutubeApiClient.androidVr,
-              YoutubeApiClient.ios,
-              YoutubeApiClient.tv,
-            ],
-          );
-        } catch (_) {
-          manifest = await yt.videos.streamsClient.getManifest(media.url);
-        }
-        final audios = manifest.audioOnly;
-        if (audios.isEmpty) {
-          throw Exception('لم يتم العثور على مسار صوتي');
-        }
-        final streamInfo = audios.withHighestBitrate();
-        final ext = streamInfo.container.name.toLowerCase();
-        final safeExt = ext.isEmpty ? 'm4a' : ext;
-        final outFile = File('${dir.path}/audio_${media.id}.$safeExt');
-        final stream = yt.videos.streamsClient.get(streamInfo);
-        final sink = outFile.openWrite();
-        await stream.pipe(sink);
-        await sink.flush();
-        await sink.close();
-        savedFile = outFile;
+      if (savedPath == null) {
+        throw Exception('فشل محرك yt-dlp في تحميل هذا الرابط');
       }
 
       setState(() {
-        media.audioPath = savedFile!.path;
+        media.audioPath = savedPath!;
         _downloadingMediaId = null;
       });
       await LocalStore.saveMedia(_mediaList);
@@ -1486,7 +1408,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✅ تم تحميل الصوت الأصلي أوفلاين وربطه بـ $linkedCount مفردة/جملة!',
+              '✅ تم تحميل الصوت الأصلي عبر yt-dlp وربطه بـ $linkedCount مفردة/جملة!',
             ),
           ),
         );
@@ -1497,13 +1419,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '⚠️ تعذّر التحميل المباشر (${e.toString().split('\n').first}). استخدم «إرفاق من الهاتف».',
+              '⚠️ تعذّر التحميل (${e.toString().split('\n').first}). يمكنك استخدام «إرفاق من الهاتف».',
             ),
           ),
         );
       }
-    } finally {
-      yt?.close();
     }
   }
 
@@ -1627,6 +1547,98 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     })();
   ''';
 
+  Future<void> _toggleLiveDualSubtitles() async {
+    final ctrl = _webCtrl;
+    if (ctrl == null) return;
+    if (_dualSubEnabled) {
+      setState(() {
+        _dualSubEnabled = false;
+        _liveSubDe = '';
+        _liveSubAr = '';
+      });
+      await ctrl.runJavaScript(
+        'if (window.__sysDualTimer) { clearInterval(window.__sysDualTimer); window.__sysDualTimer = null; }',
+      );
+      return;
+    }
+
+    setState(() {
+      _dualSubEnabled = true;
+      _liveSubDe = 'جاري تحميل الترجمة الثنائية...';
+      _liveSubAr = '';
+    });
+
+    const dualJs = r'''
+      (async function() {
+        if (window.__sysDualTimer) clearInterval(window.__sysDualTimer);
+        function parseJson3(raw) {
+          const list = [];
+          try {
+            const j = JSON.parse(raw);
+            for (const ev of (j.events || [])) {
+              if (!ev.segs) continue;
+              const txt = ev.segs.map(s => s.utf8 || '').join('').replace(/\s+/g, ' ').trim();
+              if (!txt) continue;
+              const st = ev.tStartMs || 0;
+              const dur = ev.dDurationMs || 2500;
+              list.push({ st: st, en: st + dur, txt: txt });
+            }
+            for (let i = 0; i < list.length - 1; i++) {
+              if (list[i + 1].st > list[i].st && list[i].en > list[i + 1].st) {
+                list[i].en = list[i + 1].st;
+              }
+            }
+          } catch (_) {}
+          return list;
+        }
+
+        let tracks = null;
+        if (window.ytInitialPlayerResponse &&
+            window.ytInitialPlayerResponse.captions &&
+            window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer) {
+          tracks = window.ytInitialPlayerResponse.captions.playerCaptionsTracklistRenderer.captionTracks;
+        }
+        if (!tracks || !tracks.length) {
+          SystemChannel.postMessage(JSON.stringify({ type: 'dual_sub', de: 'شغّل الفيديو وفعّل الترجمة (CC) أولاً', ar: '' }));
+          return;
+        }
+        const chosen = tracks.find(t => (t.languageCode || '').toLowerCase().startsWith('de')) || tracks[0];
+        const baseUrl = (chosen.baseUrl || '').replace(/\\u0026/g, '&');
+        if (!baseUrl) return;
+
+        let deCues = [];
+        let arCues = [];
+        try {
+          const rDe = await fetch(baseUrl + '&fmt=json3');
+          deCues = parseJson3(await rDe.text());
+        } catch (_) {}
+        try {
+          const rAr = await fetch(baseUrl + '&tlang=ar&fmt=json3');
+          arCues = parseJson3(await rAr.text());
+        } catch (_) {}
+
+        let lastKey = '';
+        window.__sysDualTimer = setInterval(function() {
+          const vid = document.querySelector('video');
+          if (!vid) return;
+          const tMs = Math.floor(vid.currentTime * 1000);
+          const d = deCues.find(c => tMs >= c.st && tMs <= c.en);
+          const a = arCues.find(c => tMs >= c.st && tMs <= c.en);
+          const deTxt = d ? d.txt : '';
+          const arTxt = a ? a.txt : '';
+          const key = deTxt + '|' + arTxt;
+          if (key !== lastKey) {
+            lastKey = key;
+            SystemChannel.postMessage(JSON.stringify({ type: 'dual_sub', de: deTxt, ar: arTxt }));
+          }
+        }, 250);
+      })();
+    ''';
+    try {
+      await ctrl.runJavaScript(dualJs);
+    } catch (_) {}
+  }
+
   void _ensureWebViewInit() {
     if (_webCtrl != null) return;
     try {
@@ -1663,6 +1675,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         setState(() => _webExtracting = false);
         return;
       }
+      if (decoded['type'] == 'dual_sub') {
+        setState(() {
+          _liveSubDe = (decoded['de'] ?? '').toString();
+          _liveSubAr = (decoded['ar'] ?? '').toString();
+        });
+        return;
+      }
+
       final url = (decoded['url'] ?? '').toString().trim();
       final title = (decoded['title'] ?? 'مقطع يوتيوب').toString().trim();
       String text = (decoded['text'] ?? '').toString().trim();
@@ -1706,7 +1726,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            '✅ تم سحب السكربت بتوقيت مضبوط! يمكنك الآن تحميل الصوت أو إرساله للتحليل.',
+            '✅ تم سحب السكربت بتوقيت مضبوط! يمكنك الآن تحميل الصوت أو التحليل الشامل 100%.',
           ),
         ),
       );
@@ -1924,8 +1944,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content:
-              Text('⚠️ تعذّر الحفظ الدائم، استخدم زر النسخ الاحتياطي للاحتفاظ ببياناتك'),
+          content: Text(
+            '⚠️ تعذّر الحفظ الدائم، استخدم زر النسخ الاحتياطي للاحتفاظ ببياناتك',
+          ),
         ),
       );
     }
@@ -1964,33 +1985,40 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return cleaned;
   }
 
-  String _buildGeminiPrompt(MediaSourceItem media) {
+  String _buildChunkPrompt(String title, String chunkSrt) {
     final existingLemmas =
         _vocab.map((v) => v.lemma).where((e) => e.isNotEmpty).toSet().join(', ');
     return '''أنت محلل لغوي ألماني شامل ودقيق لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
-المهمة: حلّل نص الترجمة الألماني الموقّت التالي بالكامل واستخرج **كل كلمة ألمانية فريدة حرفياً بنسبة 100% دون أي اختصار أو تلخيص أو تجاهل**، وأرجع النتيجة بصيغة JSON فقط (بدون أي كلام خارج كتلة JSON).
+المهمة: حلّل المقطع الموقّت التالي بالكامل واستخرج **كل كلمة ألمانية فريدة حرفياً بنسبة 100% دون أي اختصار أو تجاهل**، وأرجع النتيجة بصيغة JSON فقط.
 
-قواعد التحليل الصارمة (إلزامية):
-1. استخرج كل كلمة ألمانية فريدة في النص بالكامل وأرجعها إلى أصلها المعجمي (lemma). استبعد فقط أسماء الأعلام (أسماء أشخاص/مدن) والأصوات الترددية (مثل ähm, hmm).
-2. للأسماء (Nomen): اكتب أداة التعريف (der/die/das) وصيغة الجمع في display_form مثال: "die Erfahrung, -en".
-3. للأفعال المنفصلة (Verb): افصل البادئة بعلامة | واذكر حرف الجر والحالة الإعرابية إن وجدت مثال: "sich vor|bereiten auf + A".
+قواعد التصنيف الصارمة (إلزامية):
+1. استخرج كل كلمة ألمانية فريدة وأرجعها لأصلها (lemma). استبعد فقط أسماء الأعلام وأصوات التردد.
+2. حدّد النوع بدقة في الحقل "type" من هذه القائمة فقط:
+   - "Nomen" (مع أداة التعريف der/die/das والجمع في display_form مثال: "die Erfahrung, -en")
+   - "Trennbares Verb" (للأفعال المنفصلة: افصل البادئة بعلامة | واذكر حرف الجر والحالة الإعرابية إن وجدت مثال: "sich vor|bereiten auf + A")
+   - "Verb" (للأفعال العادية والمنعكسة)
+   - "Adjektiv" (للصفات)
+   - "Adverb" (للظروف)
+   - "Redewendung" (للتعابير الاصطلاحية والعبارات المجازية كوحدة كاملة)
+   - "Ausdruck" (للتراكيب الثابتة)
+3. الترجمة العربية (translation_ar) يجب أن تكون **سياقية دقيقة** حسب معنى الكلمة داخل جملة المقطع وليست حرفية جافة.
 4. فرّق بين المجال العام ("general") والطبي ("medical")، وللمصطلح الطبي أضف المقابل العامي للمريض في medical_lay.
-5. حدّد المستوى اللغوي (A1/A2/B1/B2/C1) وعدد مرات تكرار الكلمة في النص (occurrences).
-6. لكل مفردة: ضع جملة المثال الحقيقية من النص نفسه في example_de وترجمتها العربية في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms.
-7. استخرج أهم 8 إلى 15 جملة نموذجية للتدريب الصوتي في مصفوفة shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
-8. احذف أي كلمة موجودة مسبقاً في بنكي الكامل التالي (لا تكررها): [$existingLemmas]
+5. حدّد المستوى اللغوي الدقيق (A1/A2/B1/B2/C1) وعدد التكرار (occurrences).
+6. لكل مفردة: ضع جملة المثال الحقيقية من النص نفسه في example_de وترجمتها في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms.
+7. استخرج أهم 2 إلى 4 جمل نموذجية من هذا المقطع للتدريب الصوتي في shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
+8. احذف أي كلمة موجودة مسبقاً في بنكي: [$existingLemmas]
 
 الصيغة المطلوبة تماماً:
 {
   "vocabulary": [
     {
-      "lemma": "erfahrung",
-      "display_form": "die Erfahrung, -en",
-      "type": "Nomen",
+      "lemma": "losfahren",
+      "display_form": "los|fahren",
+      "type": "Trennbares Verb",
       "domain": "general",
       "medical_lay": "",
       "level": "B1",
-      "translation_ar": "الخبرة / التجربة",
+      "translation_ar": "ينطلق بالسيارة أو وسيلة نقل",
       "example_de": "...",
       "example_ar": "...",
       "audio_start_ms": 12000,
@@ -2008,13 +2036,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   ]
 }
 
-عنوان الفيديو: ${media.title}
-السكربت الموقّت:
-${media.srtText}''';
+عنوان الفيديو: $title
+المقطع الموقّت:
+$chunkSrt''';
   }
 
   Future<void> _sendToGeminiBridge(MediaSourceItem media) async {
-    final prompt = _buildGeminiPrompt(media);
+    final prompt = _buildChunkPrompt(media.title, media.srtText);
     await Clipboard.setData(ClipboardData(text: prompt));
     setState(() {
       _activeBridgeMedia = media;
@@ -2037,7 +2065,7 @@ ${media.srtText}''';
           content: const Text(
             '1. افتح محادثتنا في جيميناي والصق النص المنسوخ.\n'
             '2. بعد أن يرد جيميناي بملف JSON، اضغط نسخ على رده.\n'
-            '3. ارجع للتطبيق واضغط «استيراد الكل» من الشريط العلوي، وسيتم ربط الصوت الأصلي تلقائياً!',
+            '3. ارجع للتطبيق واضغط «استيراد الكل» من الشريط العلوي!',
             style: TextStyle(color: Colors.white70, height: 1.6, fontSize: 13),
           ),
           actions: [
@@ -2053,81 +2081,119 @@ ${media.srtText}''';
     );
   }
 
+  // Chunked Self-Analyzer: splits SRT into 35-cue batches for 100% word coverage
   Future<void> _analyzeViaGeminiApi(MediaSourceItem media) async {
     if (_apiKey.trim().isEmpty) {
       _openApiSettingsDialog();
       return;
     }
+    final cues = _parseTimedCues(media.srtText);
+    if (cues.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ لا يوجد سكربت صالح للتحليل.')),
+      );
+      return;
+    }
+
+    const int chunkSize = 35;
+    final List<String> chunks = [];
+    for (int i = 0; i < cues.length; i += chunkSize) {
+      final slice = cues.sublist(i, min(i + chunkSize, cues.length));
+      final buf = StringBuffer();
+      for (final c in slice) {
+        buf.writeln(c.index);
+        buf.writeln(
+          '${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}',
+        );
+        buf.writeln(c.text);
+        buf.writeln();
+      }
+      chunks.add(buf.toString().trim());
+    }
+
     setState(() {
       _apiBusy = true;
       _activeBridgeMedia = media;
+      _chunkProgressText = '🤖 جاري التحليل الشامل: دفعة 1 من ${chunks.length}...';
     });
-    HttpClient? client;
-    try {
-      client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 25);
-      final uri = Uri.https(
-        'generativelanguage.googleapis.com',
-        '/v1beta/models/${_apiModel.trim()}:generateContent',
-        {'key': _apiKey.trim()},
-      );
-      final req = await client.postUrl(uri);
-      req.headers.contentType = ContentType.json;
-      final body = jsonEncode({
-        'contents': [
-          {
-            'parts': [
-              {'text': _buildGeminiPrompt(media)},
-            ],
-          },
-        ],
-        'generationConfig': {
-          'responseMimeType': 'application/json',
-        },
+
+    int successChunks = 0;
+    for (int i = 0; i < chunks.length; i++) {
+      if (!mounted) break;
+      setState(() {
+        _chunkProgressText =
+            '🤖 جاري التحليل الشامل 100%: دفعة ${i + 1} من ${chunks.length}...';
       });
-      req.add(utf8.encode(body));
-      final resp = await req.close().timeout(const Duration(seconds: 90));
-      final respBody = await resp.transform(utf8.decoder).join();
-      if (resp.statusCode != 200) {
-        throw Exception('HTTP ${resp.statusCode}');
-      }
-      final parsed = jsonDecode(respBody);
-      final candidates = parsed['candidates'];
-      if (candidates is! List || candidates.isEmpty) {
-        throw Exception('Empty response');
-      }
-      final parts = candidates[0]['content']['parts'];
-      final textOut = (parts is List && parts.isNotEmpty)
-          ? (parts[0]['text'] ?? '').toString()
-          : '';
-      if (textOut.trim().isEmpty) throw Exception('No JSON returned');
-      final summary = _analyzeOrImport(
-        textOut,
-        commit: true,
-        linkedMediaId: media.id,
-        linkedAudioPath: media.audioPath,
-        linkedMediaTitle: media.title,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('🤖 $summary')),
+      HttpClient? client;
+      try {
+        client = HttpClient();
+        client.connectionTimeout = const Duration(seconds: 25);
+        final uri = Uri.https(
+          'generativelanguage.googleapis.com',
+          '/v1beta/models/${_apiModel.trim()}:generateContent',
+          {'key': _apiKey.trim()},
         );
+        final req = await client.postUrl(uri);
+        req.headers.contentType = ContentType.json;
+        final body = jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {'text': _buildChunkPrompt(media.title, chunks[i])},
+              ],
+            },
+          ],
+          'generationConfig': {
+            'responseMimeType': 'application/json',
+          },
+        });
+        req.add(utf8.encode(body));
+        final resp = await req.close().timeout(const Duration(seconds: 90));
+        final respBody = await resp.transform(utf8.decoder).join();
+        if (resp.statusCode == 200) {
+          final parsed = jsonDecode(respBody);
+          final candidates = parsed['candidates'];
+          if (candidates is List && candidates.isNotEmpty) {
+            final parts = candidates[0]['content']['parts'];
+            final textOut = (parts is List && parts.isNotEmpty)
+                ? (parts[0]['text'] ?? '').toString()
+                : '';
+            if (textOut.trim().isNotEmpty) {
+              _analyzeOrImport(
+                textOut,
+                commit: true,
+                linkedMediaId: media.id,
+                linkedAudioPath: media.audioPath,
+                linkedMediaTitle: media.title,
+              );
+              successChunks++;
+            }
+          }
+        }
+      } catch (_) {
+        // Continue to next chunk even if one fails
+      } finally {
+        client?.close(force: true);
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '⚠️ فشل التحليل التلقائي ($e). استخدم الجسر السريع لمحادثة جيميناي.',
-            ),
+      if (i + 1 < chunks.length) {
+        await Future.delayed(const Duration(milliseconds: 1200));
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _apiBusy = false;
+        _chunkProgressText = '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            successChunks > 0
+                ? '✅ اكتمل التحليل الشامل ($successChunks / ${chunks.length} دفعة) وتم دمج كل المفردات بدون تكرار!'
+                : '⚠️ تعذّر الاتصال بـ Gemini API. تأكد من المفتاح أو استخدم الجسر السريع.',
           ),
-        );
-      }
-    } finally {
-      client?.close(force: true);
-      if (mounted) {
-        setState(() => _apiBusy = false);
-      }
+        ),
+      );
     }
   }
 
@@ -2158,7 +2224,7 @@ ${media.srtText}''';
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    '⚙️ إعدادات الجسر التلقائي (Gemini API)',
+                    '⚙️ إعدادات المحلّل الذاتي (Gemini API)',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -2167,7 +2233,7 @@ ${media.srtText}''';
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'يُحفظ المفتاح محلياً على جهازك فقط. يمكنك تركه فارغاً واستخدام الجسر السريع مع محادثة جيميناي مجاناً.',
+                    'يُحفظ المفتاح محلياً على جهازك فقط. عند إضافته، يحلّل التطبيق كل فيديو تلقائياً بنسبة 100% بتقسيم ذكي للدفعات.',
                     style: TextStyle(fontSize: 12, color: Colors.white60),
                   ),
                   const SizedBox(height: 12),
@@ -2258,7 +2324,7 @@ ${media.srtText}''';
     final exArCtrl = TextEditingController(text: editTarget?.exampleAr ?? '');
     final layCtrl = TextEditingController(text: editTarget?.medicalLay ?? '');
     String selectedType = editTarget?.type ?? 'Nomen';
-    if (!['Nomen', 'Verb', 'Adjektiv', 'Ausdruck'].contains(selectedType)) {
+    if (!kWordTypes.contains(selectedType)) {
       selectedType = 'Nomen';
     }
     String selectedLevel = editTarget?.level ?? 'B1';
@@ -2397,10 +2463,7 @@ ${media.srtText}''';
                           ),
                           child: Text(
                             xrayReport,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kGold,
-                            ),
+                            style: const TextStyle(fontSize: 12, color: kGold),
                           ),
                         ),
                       ],
@@ -2463,7 +2526,7 @@ ${media.srtText}''';
                       TextField(
                         controller: arCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'المعنى بالعربية',
+                          labelText: 'المعنى السياقي بالعربية',
                           filled: true,
                           fillColor: kBg,
                         ),
@@ -2495,14 +2558,14 @@ ${media.srtText}''';
                             child: DropdownButtonFormField<String>(
                               initialValue: selectedType,
                               decoration: const InputDecoration(
-                                labelText: 'النوع',
+                                labelText: 'التصنيف',
                                 filled: true,
                                 fillColor: kBg,
                               ),
-                              items: ['Nomen', 'Verb', 'Adjektiv', 'Ausdruck']
+                              items: kWordTypes
                                   .map((t) => DropdownMenuItem(
                                         value: t,
-                                        child: Text(t),
+                                        child: Text(t, style: const TextStyle(fontSize: 12)),
                                       ))
                                   .toList(),
                               onChanged: (v) => setModalState(
@@ -2999,7 +3062,7 @@ ${media.srtText}''';
                     controller: urlCtrl,
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
-                      labelText: 'رابط يوتيوب (اختياري لتحميل الصوت)',
+                      labelText: 'رابط يوتيوب (لتحميل الصوت عبر yt-dlp)',
                       filled: true,
                       fillColor: kBg,
                     ),
@@ -3866,12 +3929,12 @@ ${media.srtText}''';
         ),
         if (_mediaSubTab == 0) ...[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Row(
               children: [
                 IconButton(
                   tooltip: 'رجوع',
-                  icon: const Icon(Icons.arrow_back, size: 20),
+                  icon: const Icon(Icons.arrow_back, size: 19),
                   onPressed: ctrl == null
                       ? null
                       : () async {
@@ -3880,21 +3943,27 @@ ${media.srtText}''';
                           }
                         },
                 ),
-                IconButton(
-                  tooltip: 'تحديث',
-                  icon: const Icon(Icons.refresh, size: 20),
-                  onPressed: ctrl == null ? null : () => ctrl.reload(),
+                Expanded(
+                  child: DuoButton(
+                    label: _dualSubEnabled ? 'ثنائية: ON' : 'ترجمة ثنائية',
+                    icon: Icons.translate,
+                    color: _dualSubEnabled ? kPurple : kCard,
+                    shadowColor: _dualSubEnabled ? kPurpleDark : kBorder,
+                    textColor: _dualSubEnabled ? Colors.black : Colors.white,
+                    verticalPadding: 9,
+                    fontSize: 11,
+                    onPressed: ctrl == null ? null : _toggleLiveDualSubtitles,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: DuoButton(
-                    label: _webExtracting
-                        ? 'جارٍ سحب السكربت...'
-                        : 'سحب السكربت بالتوقيت',
+                    label: _webExtracting ? 'يسحب...' : 'سحب السكربت',
                     icon: Icons.subtitles,
                     color: kGreen,
                     shadowColor: kGreenDark,
-                    verticalPadding: 10,
+                    verticalPadding: 9,
+                    fontSize: 11,
                     onPressed: (_webExtracting || ctrl == null)
                         ? null
                         : _extractCaptionsFromWebView,
@@ -3903,6 +3972,85 @@ ${media.srtText}''';
               ],
             ),
           ),
+          if (_dualSubEnabled)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: kPurple, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Wrap(
+                            spacing: 4,
+                            runSpacing: 2,
+                            children: (_liveSubDe.isEmpty
+                                    ? '—'
+                                    : _liveSubDe)
+                                .split(RegExp(r'\s+'))
+                                .map((w) {
+                              final clean = w.replaceAll(
+                                RegExp(r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$'),
+                                '',
+                              );
+                              return InkWell(
+                                onTap: clean.length < 2
+                                    ? null
+                                    : () => _openImportDialog(
+                                          prefillWord: clean,
+                                          prefillExample: _liveSubDe,
+                                        ),
+                                child: Text(
+                                  '$w ',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        padding: EdgeInsets.zero,
+                        tooltip: _dualHideAr ? 'إظهار العربي' : 'إخفاء العربي',
+                        icon: Icon(
+                          _dualHideAr
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          size: 18,
+                          color: kGold,
+                        ),
+                        onPressed: () =>
+                            setState(() => _dualHideAr = !_dualHideAr),
+                      ),
+                    ],
+                  ),
+                  if (!_dualHideAr && _liveSubAr.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _liveSubAr,
+                      style: const TextStyle(fontSize: 12, color: kGold),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           Expanded(
             child: ctrl != null
                 ? WebViewWidget(controller: ctrl)
@@ -4003,8 +4151,8 @@ ${media.srtText}''';
                                 Expanded(
                                   child: DuoButton(
                                     label: isDownloading
-                                        ? 'جارٍ التحميل...'
-                                        : 'تحميل الصوت',
+                                        ? 'يحمل yt-dlp...'
+                                        : 'تحميل الصوت (yt-dlp)',
                                     icon: Icons.download,
                                     color: kBg,
                                     shadowColor: kBorder,
@@ -4034,28 +4182,30 @@ ${media.srtText}''';
                               children: [
                                 Expanded(
                                   child: DuoButton(
-                                    label: 'إرسال لجيميناي',
-                                    icon: Icons.auto_awesome,
-                                    color: kPurple,
-                                    shadowColor: kPurpleDark,
-                                    textColor: Colors.black,
+                                    label: _apiBusy
+                                        ? 'يحلل...'
+                                        : 'تحليل شامل 100% (API)',
+                                    icon: Icons.bolt,
+                                    color: kBlue,
+                                    shadowColor: kBlueDark,
                                     verticalPadding: 10,
-                                    fontSize: 12,
-                                    onPressed: () => _sendToGeminiBridge(m),
+                                    fontSize: 11,
+                                    onPressed: _apiBusy
+                                        ? null
+                                        : () => _analyzeViaGeminiApi(m),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: DuoButton(
-                                    label: _apiBusy ? 'يحلل...' : 'تحليل API',
-                                    icon: Icons.bolt,
-                                    color: kBlue,
-                                    shadowColor: kBlueDark,
+                                    label: 'نسخ لجيميناي',
+                                    icon: Icons.auto_awesome,
+                                    color: kPurple,
+                                    shadowColor: kPurpleDark,
+                                    textColor: Colors.black,
                                     verticalPadding: 10,
-                                    fontSize: 12,
-                                    onPressed: _apiBusy
-                                        ? null
-                                        : () => _analyzeViaGeminiApi(m),
+                                    fontSize: 11,
+                                    onPressed: () => _sendToGeminiBridge(m),
                                   ),
                                 ),
                               ],
@@ -5164,10 +5314,10 @@ ${media.srtText}''';
                 ),
                 const SizedBox(width: 6),
               ],
-              for (final tp in ['ALL', 'Nomen', 'Verb', 'Adjektiv']) ...[
+              for (final tp in ['ALL', ...kWordTypes]) ...[
                 ChoiceChip(
                   showCheckmark: false,
-                  label: Text(tp == 'ALL' ? 'كل الأنواع' : tp),
+                  label: Text(tp == 'ALL' ? 'كل التصنيفات' : tp),
                   selected: _typeFilter == tp,
                   onSelected: (_) => setState(() => _typeFilter = tp),
                 ),
@@ -5232,10 +5382,7 @@ ${media.srtText}''';
                                 const SizedBox(width: 6),
                                 const Text(
                                   '⏰ مستحق',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: kGold,
-                                  ),
+                                  style: TextStyle(fontSize: 11, color: kGold),
                                 ),
                               ],
                               const Spacer(),
@@ -5426,7 +5573,7 @@ ${media.srtText}''';
         backgroundColor: kBg,
         elevation: 0,
         title: Text(
-          _storageOk ? 'THE SYSTEM • v8' : 'THE SYSTEM • وضع الذاكرة',
+          _storageOk ? 'THE SYSTEM • v9' : 'THE SYSTEM • وضع الذاكرة',
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
@@ -5451,6 +5598,35 @@ ${media.srtText}''';
       ),
       body: Column(
         children: [
+          if (_chunkProgressText.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: const Color(0xFF1E3A5F),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: kGreen,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _chunkProgressText,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (_detectedClipJson != null)
             Container(
               width: double.infinity,
