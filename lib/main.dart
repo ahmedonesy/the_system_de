@@ -14,6 +14,22 @@ typedef MediaList = List<MediaSourceItem>;
 typedef ShadowList = List<ShadowSentenceItem>;
 typedef JsonMap = Map<String, dynamic>;
 
+// Duolingo Dark + Solo Leveling Palette
+const Color kBg = Color(0xFF131F24);
+const Color kCard = Color(0xFF1B2B34);
+const Color kBorder = Color(0xFF2B3E47);
+const Color kGreen = Color(0xFF58CC02);
+const Color kGreenDark = Color(0xFF46A302);
+const Color kBlue = Color(0xFF1CB0F6);
+const Color kBlueDark = Color(0xFF1899D6);
+const Color kGold = Color(0xFFFFC800);
+const Color kGoldDark = Color(0xFFE5A900);
+const Color kPurple = Color(0xFFCE82FF);
+const Color kPurpleDark = Color(0xFFA855F7);
+const Color kRed = Color(0xFFFF4B4B);
+const Color kRedDark = Color(0xFFD93838);
+const Color kPink = Color(0xFFFF6B8B);
+
 void main() {
   runApp(const TheSystemApp());
 }
@@ -27,10 +43,24 @@ class TheSystemApp extends StatelessWidget {
       title: 'THE SYSTEM DE',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF030712),
+        scaffoldBackgroundColor: kBg,
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF00D8FF),
-          secondary: Color(0xFF8B5CF6),
+          primary: kBlue,
+          secondary: kGreen,
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: kCard,
+          selectedColor: kBlue,
+          showCheckmark: false,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: kBorder, width: 1.5),
+          ),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            color: Colors.white,
+          ),
         ),
       ),
       home: const Directionality(
@@ -39,6 +69,377 @@ class TheSystemApp extends StatelessWidget {
       ),
     );
   }
+}
+
+class DuoButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color color;
+  final Color shadowColor;
+  final Color textColor;
+  final VoidCallback? onPressed;
+  final double verticalPadding;
+  final double fontSize;
+
+  const DuoButton({
+    super.key,
+    required this.label,
+    this.icon,
+    required this.color,
+    required this.shadowColor,
+    this.textColor = Colors.white,
+    this.onPressed,
+    this.verticalPadding = 12,
+    this.fontSize = 13,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onPressed == null;
+    final bg = disabled ? const Color(0xFF263842) : color;
+    final sh = disabled ? const Color(0xFF1A2830) : shadowColor;
+    final fg = disabled ? Colors.white38 : textColor;
+
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: verticalPadding,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border(
+            bottom: BorderSide(color: sh, width: 4),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: fontSize + 4, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.bold,
+                  fontSize: fontSize,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Solo Leveling Hunter Evolution Avatar
+class HunterAvatarWidget extends StatefulWidget {
+  final int xp;
+  const HunterAvatarWidget({super.key, required this.xp});
+
+  @override
+  State<HunterAvatarWidget> createState() => _HunterAvatarWidgetState();
+}
+
+class _HunterAvatarWidgetState extends State<HunterAvatarWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  int _tierForXp(int xp) {
+    if (xp >= 2000) return 5; // S-Rank Shadow Monarch
+    if (xp >= 1200) return 4; // A-Rank
+    if (xp >= 700) return 3; // B-Rank
+    if (xp >= 350) return 2; // C-Rank
+    if (xp >= 120) return 1; // D-Rank
+    return 0; // E-Rank
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tier = _tierForXp(widget.xp);
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) => CustomPaint(
+        size: const Size(68, 68),
+        painter: _HunterPainter(tier: tier, pulse: _ctrl.value),
+      ),
+    );
+  }
+}
+
+class _HunterPainter extends CustomPainter {
+  final int tier;
+  final double pulse;
+
+  _HunterPainter({required this.tier, required this.pulse});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    if (tier >= 1) {
+      final auraColor = tier >= 4
+          ? kPurple
+          : (tier >= 3 ? kBlue : const Color(0xFF38BDF8));
+      final auraRadius = 24 + (tier * 1.8) + (pulse * 4);
+      final auraPaint = Paint()
+        ..color = auraColor.withAlpha((55 + (pulse * 55)).round())
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(cx, cy), auraRadius, auraPaint);
+    }
+
+    if (tier >= 4) {
+      final cloakPath = Path()
+        ..moveTo(cx - 20, cy + 28)
+        ..quadraticBezierTo(cx - 26, cy + 4, cx - 12, cy - 6)
+        ..lineTo(cx + 12, cy - 6)
+        ..quadraticBezierTo(cx + 26, cy + 4, cx + 20, cy + 28)
+        ..close();
+      canvas.drawPath(
+        cloakPath,
+        Paint()..color = const Color(0xFF2E1065),
+      );
+      canvas.drawPath(
+        cloakPath,
+        Paint()
+          ..color = tier == 5 ? kGold : kPurple
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    final bodyColor = tier >= 4
+        ? const Color(0xFF1E1B4B)
+        : (tier >= 2 ? const Color(0xFF1E3A5F) : const Color(0xFF334155));
+    final bodyRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(cx, cy + 16), width: 28, height: 22),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(bodyRect, Paint()..color = bodyColor);
+
+    if (tier >= 2) {
+      final plateColor = tier >= 5 ? kGold : (tier >= 3 ? kBlue : Colors.white70);
+      canvas.drawCircle(Offset(cx - 14, cy + 8), 5.5, Paint()..color = plateColor);
+      canvas.drawCircle(Offset(cx + 14, cy + 8), 5.5, Paint()..color = plateColor);
+    }
+
+    canvas.drawCircle(
+      Offset(cx, cy - 6),
+      13,
+      Paint()..color = const Color(0xFF0F172A),
+    );
+    canvas.drawCircle(
+      Offset(cx, cy - 6),
+      13,
+      Paint()
+        ..color = tier >= 4 ? kPurple : (tier >= 2 ? kBlue : Colors.white38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+
+    final eyeColor = tier >= 4
+        ? kPurple
+        : (tier >= 2 ? kBlue : Colors.white70);
+    final eyePaint = Paint()..color = eyeColor;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx - 4.5, cy - 6), width: 4.5, height: 2.8),
+      eyePaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx + 4.5, cy - 6), width: 4.5, height: 2.8),
+      eyePaint,
+    );
+
+    if (tier == 5) {
+      final crown = Path()
+        ..moveTo(cx - 9, cy - 18)
+        ..lineTo(cx - 5, cy - 26)
+        ..lineTo(cx, cy - 20)
+        ..lineTo(cx + 5, cy - 26)
+        ..lineTo(cx + 9, cy - 18)
+        ..close();
+      canvas.drawPath(crown, Paint()..color = kGold);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HunterPainter old) =>
+      old.tier != tier || old.pulse != pulse;
+}
+
+// Animated Solo Leveling System Bot
+class SystemBotWidget extends StatefulWidget {
+  final String mood; // idle | happy | oops
+  final double size;
+
+  const SystemBotWidget({
+    super.key,
+    this.mood = 'idle',
+    this.size = 48,
+  });
+
+  @override
+  State<SystemBotWidget> createState() => _SystemBotWidgetState();
+}
+
+class _SystemBotWidgetState extends State<SystemBotWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final dy = (widget.mood == 'happy' ? -6.0 : -3.5) * _ctrl.value;
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: CustomPaint(
+            size: Size(widget.size, widget.size),
+            painter: _BotPainter(mood: widget.mood, step: _ctrl.value),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BotPainter extends CustomPainter {
+  final String mood;
+  final double step;
+
+  _BotPainter({required this.mood, required this.step});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final accent = mood == 'happy'
+        ? kGreen
+        : (mood == 'oops' ? kGold : kBlue);
+
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height - 3),
+        width: size.width * (0.48 - step * 0.08),
+        height: 5,
+      ),
+      Paint()..color = Colors.black45,
+    );
+
+    canvas.drawLine(
+      Offset(cx, cy - 14),
+      Offset(cx, cy - 21),
+      Paint()
+        ..color = accent
+        ..strokeWidth = 2,
+    );
+    canvas.drawCircle(Offset(cx, cy - 22), 3, Paint()..color = accent);
+
+    final body = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(cx, cy - 2), width: 32, height: 24),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(body, Paint()..color = const Color(0xFF223642));
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+
+    final visor = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(cx, cy - 2), width: 24, height: 13),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(visor, Paint()..color = const Color(0xFF0B1318));
+
+    final eyePaint = Paint()..color = accent;
+    if (mood == 'happy') {
+      final p = Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2;
+      canvas.drawArc(
+        Rect.fromCenter(center: Offset(cx - 5, cy - 1), width: 6, height: 5),
+        pi,
+        pi,
+        false,
+        p,
+      );
+      canvas.drawArc(
+        Rect.fromCenter(center: Offset(cx + 5, cy - 1), width: 6, height: 5),
+        pi,
+        pi,
+        false,
+        p,
+      );
+    } else {
+      canvas.drawCircle(Offset(cx - 5, cy - 2), 2.6, eyePaint);
+      canvas.drawCircle(Offset(cx + 5, cy - 2), 2.6, eyePaint);
+    }
+
+    final legOffset = (step - 0.5) * 4.5;
+    final legPaint = Paint()
+      ..color = accent
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(cx - 6, cy + 10),
+      Offset(cx - 6 - legOffset, cy + 17),
+      legPaint,
+    );
+    canvas.drawLine(
+      Offset(cx + 6, cy + 10),
+      Offset(cx + 6 + legOffset, cy + 17),
+      legPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BotPainter old) =>
+      old.mood != mood || old.step != step;
 }
 
 class TimedCue {
@@ -68,6 +469,7 @@ class VocabItem {
   String translationAr;
   String exampleDe;
   String exampleAr;
+  String mediaId;
   String audioPath;
   int audioStartMs;
   int audioEndMs;
@@ -87,6 +489,7 @@ class VocabItem {
     this.translationAr = '',
     this.exampleDe = '',
     this.exampleAr = '',
+    this.mediaId = '',
     this.audioPath = '',
     this.audioStartMs = 0,
     this.audioEndMs = 0,
@@ -130,6 +533,7 @@ class VocabItem {
         'translation_ar': translationAr,
         'example_de': exampleDe,
         'example_ar': exampleAr,
+        'media_id': mediaId,
         'audio_path': audioPath,
         'audio_start_ms': audioStartMs,
         'audio_end_ms': audioEndMs,
@@ -154,6 +558,7 @@ class VocabItem {
         translationAr: (j['translation_ar'] ?? '').toString(),
         exampleDe: (j['example_de'] ?? '').toString(),
         exampleAr: (j['example_ar'] ?? '').toString(),
+        mediaId: (j['media_id'] ?? '').toString(),
         audioPath: (j['audio_path'] ?? '').toString(),
         audioStartMs: int.tryParse('${j['audio_start_ms'] ?? 0}') ?? 0,
         audioEndMs: int.tryParse('${j['audio_end_ms'] ?? 0}') ?? 0,
@@ -208,6 +613,7 @@ class ShadowSentenceItem {
   String id;
   String textDe;
   String textAr;
+  String mediaId;
   String mediaTitle;
   String audioPath;
   int startMs;
@@ -220,6 +626,7 @@ class ShadowSentenceItem {
     required this.id,
     required this.textDe,
     this.textAr = '',
+    this.mediaId = '',
     this.mediaTitle = '',
     this.audioPath = '',
     this.startMs = 0,
@@ -239,6 +646,7 @@ class ShadowSentenceItem {
         'id': id,
         'text_de': textDe,
         'text_ar': textAr,
+        'media_id': mediaId,
         'media_title': mediaTitle,
         'audio_path': audioPath,
         'start_ms': startMs,
@@ -253,6 +661,7 @@ class ShadowSentenceItem {
             DateTime.now().microsecondsSinceEpoch.toString(),
         textDe: (j['text_de'] ?? j['sentence_de'] ?? '').toString().trim(),
         textAr: (j['text_ar'] ?? j['sentence_ar'] ?? '').toString().trim(),
+        mediaId: (j['media_id'] ?? '').toString(),
         mediaTitle: (j['media_title'] ?? '').toString(),
         audioPath: (j['audio_path'] ?? '').toString(),
         startMs:
@@ -297,8 +706,8 @@ class LocalStore {
         candidates.add('/data/data/$pkg/files');
         candidates.add('/data/user/0/$pkg/app_flutter');
       }
-      candidates.add('/data/user/0/com.ahmedonesy.the_system_v6/files');
-      candidates.add('/data/data/com.ahmedonesy.the_system_v6/files');
+      candidates.add('/data/user/0/com.ahmedonesy.the_system_v7/files');
+      candidates.add('/data/data/com.ahmedonesy.the_system_v7/files');
     }
 
     final home = Platform.environment['HOME'];
@@ -489,7 +898,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   double _playbackRate = 1.0;
   String? _downloadingMediaId;
 
-  // Training state
+  // Training & Bot reaction state
   int _trainingMode = 0; // 0: SRS, 1: Quiz, 2: Article, 3: Match
   bool _filterMedicalOnly = false;
   bool _dueOnlyTraining = false;
@@ -498,6 +907,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _showAnswer = false;
   String? _selectedAnswer;
   List<String> _quizOptions = [];
+  String _botMood = 'idle';
+  String _botMessage = 'جاهز للتدريب! كل بطاقة ترفع مستواك.';
 
   // Matching game state
   VocabList _matchPool = [];
@@ -541,6 +952,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  void _setBotReaction(String mood, String msg) {
+    setState(() {
+      _botMood = mood;
+      _botMessage = msg;
+    });
+  }
+
   Future<void> _checkClipboardForBridgeJson() async {
     try {
       final data = await Clipboard.getData('text/plain');
@@ -567,6 +985,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         });
       }
     } catch (_) {}
+  }
+
+  // Retroactively link audio to all vocab & shadows belonging to this lesson
+  Future<int> _retroLinkAudioToMedia(MediaSourceItem media) async {
+    if (media.audioPath.isEmpty) return 0;
+    int linked = 0;
+    for (final v in _vocab) {
+      final sameMedia = v.mediaId == media.id;
+      final unlinkedWithTiming = v.audioPath.isEmpty && v.audioEndMs > 0;
+      if (sameMedia || unlinkedWithTiming) {
+        v.mediaId = media.id;
+        v.audioPath = media.audioPath;
+        linked++;
+      }
+    }
+    for (final s in _shadows) {
+      final sameMedia = s.mediaId == media.id || s.mediaTitle == media.title;
+      final unlinkedWithTiming = s.audioPath.isEmpty && s.endMs > 0;
+      if (sameMedia || unlinkedWithTiming) {
+        s.mediaId = media.id;
+        s.audioPath = media.audioPath;
+        linked++;
+      }
+    }
+    if (linked > 0) {
+      await _saveData();
+    }
+    return linked;
   }
 
   Future<void> _playAudioSegment({
@@ -636,14 +1082,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     YoutubeExplode? yt;
     try {
       yt = YoutubeExplode();
-      final manifest = await yt.videos.streamsClient.getManifest(media.url);
+      StreamManifest? manifest;
+      try {
+        manifest = await yt.videos.streamsClient.getManifest(
+          media.url,
+          ytClients: [
+            YoutubeApiClient.androidVr,
+            YoutubeApiClient.ios,
+            YoutubeApiClient.tv,
+          ],
+        );
+      } catch (_) {
+        manifest = await yt.videos.streamsClient.getManifest(media.url);
+      }
       final audios = manifest.audioOnly;
       if (audios.isEmpty) {
-        throw Exception('No audio stream found');
+        throw Exception('لم يتم العثور على مسار صوتي');
       }
       final streamInfo = audios.withHighestBitrate();
       final dir = await LocalStore.getAudioDir();
-      if (dir == null) throw Exception('No writable audio directory');
+      if (dir == null) throw Exception('مجلد التخزين غير متاح');
       final ext = streamInfo.container.name.toLowerCase();
       final safeExt = ext.isEmpty ? 'm4a' : ext;
       final outFile = File('${dir.path}/audio_${media.id}.$safeExt');
@@ -658,20 +1116,23 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _downloadingMediaId = null;
       });
       await LocalStore.saveMedia(_mediaList);
+      final linkedCount = await _retroLinkAudioToMedia(media);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ تم تحميل الصوت الأصلي وحفظه أوفلاين بنجاح!'),
+          SnackBar(
+            content: Text(
+              '✅ تم تحميل الصوت الأصلي أوفلاين وربطه بـ $linkedCount مفردة/جملة!',
+            ),
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _downloadingMediaId = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              '⚠️ رفض يوتيوب التحميل المباشر لهذا الفيديو. استخدم زر «إرفاق صوت» من هاتفك.',
+              '⚠️ رفض يوتيوب التحميل المباشر (${e.toString().split('\n').first}). استخدم «إرفاق من الهاتف».',
             ),
           ),
         );
@@ -701,10 +1162,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         media.audioPath = dest.path;
       });
       await LocalStore.saveMedia(_mediaList);
+      final linkedCount = await _retroLinkAudioToMedia(media);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ تم ربط ملف الصوت وحفظه داخل التطبيق أوفلاين!'),
+          SnackBar(
+            content: Text(
+              '✅ تم ربط الصوت أوفلاين وتفعيله لـ $linkedCount مفردة/جملة!',
+            ),
           ),
         );
       }
@@ -771,7 +1235,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       final ctrl = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFF030712))
+        ..setBackgroundColor(kBg)
         ..setNavigationDelegate(
           NavigationDelegate(
             onPageFinished: (_) {
@@ -845,7 +1309,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            '✅ تم سحب السكربت بالتوقيت الدقيق! يمكنك الآن تحميل الصوت أو إرساله للتحليل.',
+            '✅ تم سحب السكربت بالتوقيت! يمكنك الآن تحميل الصوت أو إرساله للتحليل.',
           ),
         ),
       );
@@ -1085,21 +1549,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return cleaned;
   }
 
+  // 100% Exhaustive word-by-word prompt + full bank deduplication
   String _buildGeminiPrompt(MediaSourceItem media) {
     final existingLemmas =
-        _vocab.take(200).map((v) => v.lemma).where((e) => e.isNotEmpty).join(', ');
-    return '''أنت محلل لغوي ألماني خبير لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
-قم بتحليل نص الترجمة الألماني الموقّت التالي بالكامل وأرجع النتيجة بصيغة JSON فقط (بدون أي نص خارج كتلة JSON).
+        _vocab.map((v) => v.lemma).where((e) => e.isNotEmpty).toSet().join(', ');
+    return '''أنت محلل لغوي ألماني شامل ودقيق لتطبيق THE SYSTEM DE (تحضير Goethe B2 و Fachsprachenprüfung).
+المهمة: حلّل نص الترجمة الألماني الموقّت التالي بالكامل واستخرج **كل كلمة ألمانية فريدة حرفياً بنسبة 100% دون أي اختصار أو تلخيص أو تجاهل**، وأرجع النتيجة بصيغة JSON فقط (بدون أي كلام خارج كتلة JSON).
 
-قواعد التحليل الصارمة:
-1. استخرج المفردات المهمة وأرجع كل كلمة لأصلها (lemma) واستبعد أسماء الأعلام والأصوات الترددية والحشو.
+قواعد التحليل الصارمة (إلزامية):
+1. استخرج كل كلمة ألمانية فريدة في النص بالكامل وأرجعها إلى أصلها المعجمي (lemma). استبعد فقط أسماء الأعلام (أسماء أشخاص/مدن) والأصوات الترددية (مثل ähm, hmm).
 2. للأسماء (Nomen): اكتب أداة التعريف (der/die/das) وصيغة الجمع في display_form مثال: "die Erfahrung, -en".
 3. للأفعال المنفصلة (Verb): افصل البادئة بعلامة | واذكر حرف الجر والحالة الإعرابية إن وجدت مثال: "sich vor|bereiten auf + A".
 4. فرّق بين المجال العام ("general") والطبي ("medical")، وللمصطلح الطبي أضف المقابل العامي للمريض في medical_lay.
-5. حدّد المستوى اللغوي (A1/A2/B1/B2/C1) وعدد مرات التكرار (occurrences).
-6. لكل مفردة: ضع جملة المثال من النص نفسه في example_de وترجمتها في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms لتشغيل الصوت الأصلي.
-7. استخرج أهم 5 إلى 12 جملة نموذجية للتدريب الصوتي في مصفوفة shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
-8. تجنّب تكرار الكلمات الموجودة مسبقاً في بنكي: [$existingLemmas]
+5. حدّد المستوى اللغوي (A1/A2/B1/B2/C1) وعدد مرات تكرار الكلمة في النص (occurrences).
+6. لكل مفردة: ضع جملة المثال الحقيقية من النص نفسه في example_de وترجمتها العربية في example_ar، وضع التوقيت الدقيق لتلك الجملة بالملّي ثانية في audio_start_ms و audio_end_ms.
+7. استخرج أهم 8 إلى 15 جملة نموذجية للتدريب الصوتي في مصفوفة shadowing_sentences مع text_de و text_ar و start_ms و end_ms.
+8. احذف أي كلمة موجودة مسبقاً في بنكي الكامل التالي (لا تكررها): [$existingLemmas]
 
 الصيغة المطلوبة تماماً:
 {
@@ -1146,21 +1611,27 @@ ${media.srtText}''';
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          backgroundColor: const Color(0xFF0A1124),
+          backgroundColor: kCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: kBorder, width: 1.5),
+          ),
           title: const Text(
-            '✨ تم نسخ برومبت التحليل والسكربت!',
-            style: TextStyle(color: Color(0xFF00D8FF), fontSize: 16),
+            '✨ تم نسخ برومبت التحليل الشامل 100%!',
+            style: TextStyle(color: kBlue, fontSize: 15, fontWeight: FontWeight.bold),
           ),
           content: const Text(
-            '1. افتح محادثتنا في تطبيق جيميناي والصق النص المنسوخ.\n'
+            '1. افتح محادثتنا في جيميناي والصق النص المنسوخ.\n'
             '2. بعد أن يرد جيميناي بملف JSON، اضغط نسخ على رده.\n'
-            '3. ارجع إلى تطبيق THE SYSTEM وسيظهر لك زر استيراد فوري بضغطة واحدة مع ربط الصوت تلقائياً!',
-            style: TextStyle(color: Colors.white70, height: 1.5),
+            '3. ارجع للتطبيق واضغط «استيراد الكل» من الشريط العلوي، وسيتم ربط الصوت الأصلي تلقائياً!',
+            style: TextStyle(color: Colors.white70, height: 1.6, fontSize: 13),
           ),
           actions: [
-            TextButton(
+            DuoButton(
+              label: 'حسناً، فهمت',
+              color: kBlue,
+              shadowColor: kBlueDark,
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('حسناً، فهمت'),
             ),
           ],
         ),
@@ -1201,7 +1672,7 @@ ${media.srtText}''';
         },
       });
       req.add(utf8.encode(body));
-      final resp = await req.close().timeout(const Duration(seconds: 60));
+      final resp = await req.close().timeout(const Duration(seconds: 90));
       final respBody = await resp.transform(utf8.decoder).join();
       if (resp.statusCode != 200) {
         throw Exception('HTTP ${resp.statusCode}');
@@ -1219,6 +1690,7 @@ ${media.srtText}''';
       final summary = _analyzeOrImport(
         textOut,
         commit: true,
+        linkedMediaId: media.id,
         linkedAudioPath: media.audioPath,
         linkedMediaTitle: media.title,
       );
@@ -1232,7 +1704,7 @@ ${media.srtText}''';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '⚠️ فشل التحليل التلقائي ($e). تأكد من المفتاح أو استخدم الجسر السريع لمحادثة جيميناي.',
+              '⚠️ فشل التحليل التلقائي ($e). استخدم الجسر السريع لمحادثة جيميناي.',
             ),
           ),
         );
@@ -1252,7 +1724,7 @@ ${media.srtText}''';
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF0A1124),
+      backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1276,7 +1748,7 @@ ${media.srtText}''';
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF00D8FF),
+                      color: kBlue,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -1291,7 +1763,7 @@ ${media.srtText}''';
                     decoration: const InputDecoration(
                       labelText: 'Gemini API Key (من Google AI Studio)',
                       filled: true,
-                      fillColor: Color(0xFF030712),
+                      fillColor: kBg,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1301,15 +1773,15 @@ ${media.srtText}''';
                     decoration: const InputDecoration(
                       labelText: 'اسم النموذج (مثال: gemini-2.5-flash)',
                       filled: true,
-                      fillColor: Color(0xFF030712),
+                      fillColor: kBg,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00D8FF),
-                      foregroundColor: Colors.black,
-                    ),
+                  DuoButton(
+                    label: 'حفظ الإعدادات',
+                    icon: Icons.save,
+                    color: kGreen,
+                    shadowColor: kGreenDark,
                     onPressed: () {
                       setState(() {
                         _apiKey = keyCtrl.text.trim();
@@ -1323,10 +1795,6 @@ ${media.srtText}''';
                         const SnackBar(content: Text('✅ تم حفظ إعدادات API')),
                       );
                     },
-                    child: const Text(
-                      '💾 حفظ الإعدادات',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
                   ),
                 ],
               ),
@@ -1358,6 +1826,7 @@ ${media.srtText}''';
     VocabItem? editTarget,
     String? prefillWord,
     String? prefillExample,
+    String? prefillMediaId,
     String? prefillAudioPath,
     int prefillStartMs = 0,
     int prefillEndMs = 0,
@@ -1394,7 +1863,7 @@ ${media.srtText}''';
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF0A1124),
+      backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1419,7 +1888,8 @@ ${media.srtText}''';
                         children: [
                           Expanded(
                             child: ChoiceChip(
-                              label: const Text('استيراد JSON'),
+                              showCheckmark: false,
+                              label: const Center(child: Text('استيراد JSON')),
                               selected: modalTab == 0,
                               onSelected: (_) =>
                                   setModalState(() => modalTab = 0),
@@ -1428,7 +1898,8 @@ ${media.srtText}''';
                           const SizedBox(width: 8),
                           Expanded(
                             child: ChoiceChip(
-                              label: const Text('إضافة يدوية'),
+                              showCheckmark: false,
+                              label: const Center(child: Text('إضافة يدوية')),
                               selected: modalTab == 1,
                               onSelected: (_) =>
                                   setModalState(() => modalTab = 1),
@@ -1443,7 +1914,7 @@ ${media.srtText}''';
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF00D8FF),
+                          color: kBlue,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -1457,7 +1928,7 @@ ${media.srtText}''';
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF00D8FF),
+                                color: kBlue,
                               ),
                             ),
                           ),
@@ -1489,7 +1960,7 @@ ${media.srtText}''';
                           hintText:
                               '{ "vocabulary": [ ... ], "shadowing_sentences": [ ... ] }',
                           filled: true,
-                          fillColor: const Color(0xFF030712),
+                          fillColor: kBg,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -1506,17 +1977,15 @@ ${media.srtText}''';
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1E293B),
+                            color: kBg,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color.fromRGBO(0, 216, 255, 0.4),
-                            ),
+                            border: Border.all(color: kBlue),
                           ),
                           child: Text(
                             xrayReport,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.amberAccent,
+                              color: kGold,
                             ),
                           ),
                         ),
@@ -1525,7 +1994,10 @@ ${media.srtText}''';
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
+                            child: DuoButton(
+                              label: 'فحص X-Ray',
+                              color: kCard,
+                              shadowColor: kBorder,
                               onPressed: () {
                                 final res = _analyzeOrImport(
                                   ctrl.text,
@@ -1534,21 +2006,21 @@ ${media.srtText}''';
                                 );
                                 setModalState(() => xrayReport = res);
                               },
-                              child: const Text('🔍 فحص X-Ray'),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF00D8FF),
-                                foregroundColor: Colors.black,
-                              ),
+                            child: DuoButton(
+                              label: 'استيراد وفرز',
+                              icon: Icons.bolt,
+                              color: kGreen,
+                              shadowColor: kGreenDark,
                               onPressed: () {
                                 final res = _analyzeOrImport(
                                   ctrl.text,
                                   commit: true,
                                   replaceExisting: replaceAll,
+                                  linkedMediaId: _activeBridgeMedia?.id ?? '',
                                   linkedAudioPath:
                                       _activeBridgeMedia?.audioPath ?? '',
                                   linkedMediaTitle:
@@ -1559,10 +2031,6 @@ ${media.srtText}''';
                                   SnackBar(content: Text(res)),
                                 );
                               },
-                              child: const Text(
-                                '⚡ استيراد وفرز',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
                             ),
                           ),
                         ],
@@ -1574,7 +2042,7 @@ ${media.srtText}''';
                         decoration: const InputDecoration(
                           labelText: 'الكلمة الألمانية (مثال: die Erfahrung)',
                           filled: true,
-                          fillColor: Color(0xFF030712),
+                          fillColor: kBg,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1583,7 +2051,7 @@ ${media.srtText}''';
                         decoration: const InputDecoration(
                           labelText: 'المعنى بالعربية',
                           filled: true,
-                          fillColor: Color(0xFF030712),
+                          fillColor: kBg,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1595,7 +2063,7 @@ ${media.srtText}''';
                               decoration: const InputDecoration(
                                 labelText: 'المستوى',
                                 filled: true,
-                                fillColor: Color(0xFF030712),
+                                fillColor: kBg,
                               ),
                               items: ['A1', 'A2', 'B1', 'B2', 'C1']
                                   .map((l) => DropdownMenuItem(
@@ -1615,7 +2083,7 @@ ${media.srtText}''';
                               decoration: const InputDecoration(
                                 labelText: 'النوع',
                                 filled: true,
-                                fillColor: Color(0xFF030712),
+                                fillColor: kBg,
                               ),
                               items: ['Nomen', 'Verb', 'Adjektiv', 'Ausdruck']
                                   .map((t) => DropdownMenuItem(
@@ -1644,7 +2112,7 @@ ${media.srtText}''';
                           decoration: const InputDecoration(
                             labelText: 'المقابل العامي الألماني (اختياري)',
                             filled: true,
-                            fillColor: Color(0xFF030712),
+                            fillColor: kBg,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1655,7 +2123,7 @@ ${media.srtText}''';
                         decoration: const InputDecoration(
                           labelText: 'مثال ألماني (اختياري)',
                           filled: true,
-                          fillColor: Color(0xFF030712),
+                          fillColor: kBg,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1664,7 +2132,7 @@ ${media.srtText}''';
                         decoration: const InputDecoration(
                           labelText: 'ترجمة المثال (اختياري)',
                           filled: true,
-                          fillColor: Color(0xFF030712),
+                          fillColor: kBg,
                         ),
                       ),
                       if ((prefillAudioPath ?? '').isNotEmpty &&
@@ -1672,18 +2140,15 @@ ${media.srtText}''';
                         const SizedBox(height: 8),
                         const Text(
                           '🔊 سيتم ربط الصوت الأصلي لهذه الجملة تلقائياً مع الكلمة.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.tealAccent,
-                          ),
+                          style: TextStyle(fontSize: 12, color: kGreen),
                         ),
                       ],
                       const SizedBox(height: 12),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00D8FF),
-                          foregroundColor: Colors.black,
-                        ),
+                      DuoButton(
+                        label: isEdit ? 'حفظ التعديلات' : 'حفظ الكلمة',
+                        icon: Icons.check,
+                        color: kGreen,
+                        shadowColor: kGreenDark,
                         onPressed: () {
                           final de = deCtrl.text.trim();
                           if (de.isEmpty) return;
@@ -1714,6 +2179,7 @@ ${media.srtText}''';
                               translationAr: arCtrl.text.trim(),
                               exampleDe: exDeCtrl.text.trim(),
                               exampleAr: exArCtrl.text.trim(),
+                              mediaId: prefillMediaId ?? '',
                               audioPath: prefillAudioPath ?? '',
                               audioStartMs: prefillStartMs,
                               audioEndMs: prefillEndMs,
@@ -1726,10 +2192,6 @@ ${media.srtText}''';
                           _prepareTrainingRound();
                           Navigator.pop(ctx);
                         },
-                        child: Text(
-                          isEdit ? '💾 حفظ التعديلات' : '✅ حفظ الكلمة',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
                       ),
                     ],
                   ],
@@ -1746,6 +2208,7 @@ ${media.srtText}''';
     String raw, {
     required bool commit,
     bool replaceExisting = false,
+    String linkedMediaId = '',
     String linkedAudioPath = '',
     String linkedMediaTitle = '',
   }) {
@@ -1791,9 +2254,13 @@ ${media.srtText}''';
           if (commit) {
             existingItem.occurrences++;
             if (!existingItem.hasAudio &&
-                linkedAudioPath.isNotEmpty &&
                 (int.tryParse('${mapIt['audio_end_ms'] ?? 0}') ?? 0) > 0) {
-              existingItem.audioPath = linkedAudioPath;
+              if (linkedMediaId.isNotEmpty) {
+                existingItem.mediaId = linkedMediaId;
+              }
+              if (linkedAudioPath.isNotEmpty) {
+                existingItem.audioPath = linkedAudioPath;
+              }
               existingItem.audioStartMs =
                   int.tryParse('${mapIt['audio_start_ms'] ?? 0}') ?? 0;
               existingItem.audioEndMs =
@@ -1808,6 +2275,10 @@ ${media.srtText}''';
             newGen++;
           }
           if (commit) {
+            if ((mapIt['media_id'] ?? '').toString().isEmpty &&
+                linkedMediaId.isNotEmpty) {
+              mapIt['media_id'] = linkedMediaId;
+            }
             if ((mapIt['audio_path'] ?? '').toString().isEmpty &&
                 linkedAudioPath.isNotEmpty) {
               mapIt['audio_path'] = linkedAudioPath;
@@ -1832,6 +2303,10 @@ ${media.srtText}''';
         }
         newShadows++;
         if (commit) {
+          if ((mapSh['media_id'] ?? '').toString().isEmpty &&
+              linkedMediaId.isNotEmpty) {
+            mapSh['media_id'] = linkedMediaId;
+          }
           if ((mapSh['audio_path'] ?? '').toString().isEmpty &&
               linkedAudioPath.isNotEmpty) {
             mapSh['audio_path'] = linkedAudioPath;
@@ -1945,14 +2420,17 @@ ${media.srtText}''';
       item.reps = max(0, item.reps - 1);
       nextDays = 1;
       xpGain = 2;
+      _setBotReaction('oops', 'لا بأس! سنراجعها غداً لتثبت تماماً (+2 XP)');
     } else if (rating == 1) {
       item.reps += 1;
       nextDays = item.reps == 1 ? 1 : (item.reps == 2 ? 3 : 6);
       xpGain = 5;
+      _setBotReaction('happy', 'ممتاز! تقدّم ثابت نحو B2 (+5 XP)');
     } else {
       item.reps += 2;
       nextDays = item.intervalDays <= 0 ? 4 : item.intervalDays * 2;
       xpGain = 10;
+      _setBotReaction('happy', 'وحش! إتقان فوري (+10 XP)');
     }
     item.intervalDays = nextDays;
     item.nextReviewMs =
@@ -1979,8 +2457,10 @@ ${media.srtText}''';
         _wrongPairNote = null;
       });
       _addXp(5);
+      _setBotReaction('happy', 'تطابق مثالي! (+5 XP)');
       if (_matchedIds.length == _matchPool.length) {
         _addXp(10);
+        _setBotReaction('happy', 'أنهيت الجولة بالكامل! (+10 XP مكافأة)');
       }
     } else {
       setState(() {
@@ -1988,6 +2468,7 @@ ${media.srtText}''';
         _pickedDeId = null;
         _pickedArId = null;
       });
+      _setBotReaction('oops', 'قريبة! جرّب مطابقة أخرى.');
     }
   }
 
@@ -2055,7 +2536,7 @@ ${media.srtText}''';
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF0A1124),
+      backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2079,7 +2560,7 @@ ${media.srtText}''';
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF00D8FF),
+                      color: kBlue,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -2088,7 +2569,7 @@ ${media.srtText}''';
                     decoration: const InputDecoration(
                       labelText: 'عنوان الدرس أو الفيديو',
                       filled: true,
-                      fillColor: Color(0xFF030712),
+                      fillColor: kBg,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2098,7 +2579,7 @@ ${media.srtText}''';
                     decoration: const InputDecoration(
                       labelText: 'رابط يوتيوب (اختياري لتحميل الصوت)',
                       filled: true,
-                      fillColor: Color(0xFF030712),
+                      fillColor: kBg,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2109,15 +2590,15 @@ ${media.srtText}''';
                     decoration: const InputDecoration(
                       labelText: 'نص الترجمة الموقّت (SRT أو VTT أو نص عادي)',
                       filled: true,
-                      fillColor: Color(0xFF030712),
+                      fillColor: kBg,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00D8FF),
-                      foregroundColor: Colors.black,
-                    ),
+                  DuoButton(
+                    label: 'حفظ الدرس',
+                    icon: Icons.check,
+                    color: kGreen,
+                    shadowColor: kGreenDark,
                     onPressed: () {
                       final item = MediaSourceItem(
                         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -2135,10 +2616,6 @@ ${media.srtText}''';
                       LocalStore.saveMedia(_mediaList);
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
-                      '✅ حفظ الدرس',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
                   ),
                 ],
               ),
@@ -2164,6 +2641,7 @@ ${media.srtText}''';
     final item = ShadowSentenceItem(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       textDe: cue.text,
+      mediaId: media.id,
       mediaTitle: media.title,
       audioPath: media.audioPath,
       startMs: cue.startMs,
@@ -2189,7 +2667,7 @@ ${media.srtText}''';
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF050B1A),
+      backgroundColor: kBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2213,13 +2691,13 @@ ${media.srtText}''';
                         children: [
                           Expanded(
                             child: Text(
-                              '🎧 Shadowing • ${media.title}',
+                              '🎧 ${media.title}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF00D8FF),
+                                color: kBlue,
                               ),
                             ),
                           ),
@@ -2233,7 +2711,10 @@ ${media.srtText}''';
                             },
                             child: Text(
                               _playbackRate == 1.0 ? '⚡ 1.0x' : '🐢 0.75x',
-                              style: const TextStyle(color: Colors.amberAccent),
+                              style: const TextStyle(
+                                color: kGold,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           IconButton(
@@ -2263,11 +2744,9 @@ ${media.srtText}''';
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0A1124),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color.fromRGBO(0, 216, 255, 0.45),
-                            ),
+                            color: kCard,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: kBorder, width: 1.5),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2280,7 +2759,8 @@ ${media.srtText}''';
                                     'جملة ${activeIdx + 1} / ${cues.length}',
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      color: Colors.amberAccent,
+                                      fontWeight: FontWeight.bold,
+                                      color: kGold,
                                     ),
                                   ),
                                   if (currentCue.hasTiming)
@@ -2288,12 +2768,12 @@ ${media.srtText}''';
                                       '${_formatSrtTime(currentCue.startMs).substring(0, 8)} ➔ ${_formatSrtTime(currentCue.endMs).substring(0, 8)}',
                                       style: const TextStyle(
                                         fontSize: 11,
-                                        color: Colors.tealAccent,
+                                        color: kGreen,
                                       ),
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               Directionality(
                                 textDirection: TextDirection.ltr,
                                 child: Wrap(
@@ -2325,6 +2805,7 @@ ${media.srtText}''';
                                               _openImportDialog(
                                                 prefillWord: cleanWord,
                                                 prefillExample: currentCue.text,
+                                                prefillMediaId: media.id,
                                                 prefillAudioPath:
                                                     media.audioPath,
                                                 prefillStartMs:
@@ -2334,24 +2815,24 @@ ${media.srtText}''';
                                             },
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
+                                          horizontal: 9,
+                                          vertical: 5,
                                         ),
                                         decoration: BoxDecoration(
                                           color: exists
-                                              ? const Color.fromRGBO(
-                                                  100, 255, 218, 0.2)
-                                              : const Color(0xFF1E293B),
+                                              ? kGreen.withAlpha(45)
+                                              : kBg,
                                           borderRadius:
-                                              BorderRadius.circular(8),
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: exists ? kGreen : kBorder,
+                                          ),
                                         ),
                                         child: Text(
                                           rawWord,
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: exists
-                                                ? Colors.tealAccent
-                                                : Colors.white,
+                                            color: exists ? kGreen : Colors.white,
                                           ),
                                         ),
                                       ),
@@ -2359,19 +2840,15 @@ ${media.srtText}''';
                                   }).toList(),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                               Row(
                                 children: [
                                   Expanded(
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: canPlay
-                                            ? Colors.tealAccent
-                                            : const Color(0xFF1E293B),
-                                        foregroundColor: canPlay
-                                            ? Colors.black
-                                            : Colors.white38,
-                                      ),
+                                    child: DuoButton(
+                                      label: 'صوت أصلي',
+                                      icon: Icons.volume_up,
+                                      color: kGreen,
+                                      shadowColor: kGreenDark,
                                       onPressed: canPlay
                                           ? () {
                                               _playAudioSegment(
@@ -2384,38 +2861,23 @@ ${media.srtText}''';
                                               setModalState(() {});
                                             }
                                           : null,
-                                      icon: const Icon(Icons.volume_up, size: 18),
-                                      label: const Text(
-                                        'صوت أصلي',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                        ),
-                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: OutlinedButton.icon(
+                                    child: DuoButton(
+                                      label: 'حفظ الجملة',
+                                      icon: Icons.bookmark_add,
+                                      color: kGold,
+                                      shadowColor: kGoldDark,
+                                      textColor: Colors.black,
                                       onPressed: () =>
                                           _saveCueAsShadow(media, currentCue),
-                                      icon: const Icon(
-                                        Icons.bookmark_add,
-                                        size: 18,
-                                        color: Colors.amberAccent,
-                                      ),
-                                      label: const Text(
-                                        'حفظ الجملة',
-                                        style: TextStyle(
-                                          color: Colors.amberAccent,
-                                          fontSize: 12,
-                                        ),
-                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
@@ -2448,19 +2910,17 @@ ${media.srtText}''';
                               return ListTile(
                                 dense: true,
                                 tileColor: isCurrent
-                                    ? const Color.fromRGBO(0, 216, 255, 0.12)
+                                    ? kBlue.withAlpha(35)
                                     : null,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 title: Text(
                                   cues[idx].text,
                                   textDirection: TextDirection.ltr,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: isCurrent
-                                        ? const Color(0xFF00D8FF)
-                                        : Colors.white70,
+                                    color: isCurrent ? kBlue : Colors.white70,
                                   ),
                                 ),
                                 onTap: () =>
@@ -2508,11 +2968,10 @@ ${media.srtText}''';
                     _playbackRate = _playbackRate == 1.0 ? 0.75 : 1.0;
                   });
                 },
-                icon:
-                    const Icon(Icons.speed, size: 16, color: Colors.amberAccent),
+                icon: const Icon(Icons.speed, size: 16, color: kGold),
                 label: Text(
                   _playbackRate == 1.0 ? 'السرعة: 1.0x' : 'السرعة: 0.75x',
-                  style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                  style: const TextStyle(color: kGold, fontSize: 12),
                 ),
               ),
             ],
@@ -2525,62 +2984,56 @@ ${media.srtText}''';
             itemBuilder: (_, i) {
               final s = _shadows[i];
               final isPlaying = _playingKey == 'sh_${s.id}';
-              return Card(
-                color: const Color(0xFF0A1124),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(
-                    color: Color.fromRGBO(100, 255, 218, 0.3),
-                  ),
-                ),
+              return Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (s.mediaTitle.isNotEmpty)
-                        Text(
-                          '🎬 ${s.mediaTitle}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.white54,
-                          ),
-                        ),
-                      const SizedBox(height: 6),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: kBorder, width: 1.5),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (s.mediaTitle.isNotEmpty)
                       Text(
-                        s.textDe,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.left,
+                        '🎬 ${s.mediaTitle}',
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontSize: 11,
+                          color: Colors.white54,
                         ),
                       ),
-                      if (s.textAr.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          s.textAr,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.amberAccent,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: s.hasAudio
-                                  ? (isPlaying
-                                      ? Colors.redAccent
-                                      : Colors.tealAccent)
-                                  : const Color(0xFF1E293B),
-                              foregroundColor:
-                                  s.hasAudio ? Colors.black : Colors.white38,
-                            ),
+                    const SizedBox(height: 6),
+                    Text(
+                      s.textDe,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (s.textAr.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        s.textAr,
+                        style: const TextStyle(fontSize: 13, color: kGold),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DuoButton(
+                            label: isPlaying
+                                ? 'إيقاف'
+                                : (s.hasAudio ? 'استماع أصلي' : 'بلا صوت'),
+                            icon: isPlaying ? Icons.stop : Icons.volume_up,
+                            color: isPlaying ? kRed : kGreen,
+                            shadowColor: isPlaying ? kRedDark : kGreenDark,
+                            verticalPadding: 9,
+                            fontSize: 12,
                             onPressed: s.hasAudio
                                 ? () => _playAudioSegment(
                                       keyId: 'sh_${s.id}',
@@ -2589,53 +3042,39 @@ ${media.srtText}''';
                                       endMs: s.endMs,
                                     )
                                 : null,
-                            icon: Icon(
-                              isPlaying ? Icons.stop : Icons.volume_up,
-                              size: 18,
-                            ),
-                            label: Text(
-                              isPlaying
-                                  ? 'إيقاف'
-                                  : (s.hasAudio ? 'استماع أصلي' : 'بلا صوت'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
                           ),
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: () {
-                              setState(() {
-                                s.reps++;
-                                s.nextReviewMs = DateTime.now()
-                                    .add(Duration(days: max(1, s.reps * 2)))
-                                    .millisecondsSinceEpoch;
-                              });
-                              _addXp(5);
-                              LocalStore.saveShadows(_shadows);
-                            },
-                            child: Text(
-                              '✅ أتقنتها (${s.reps})',
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: () {
+                            setState(() {
+                              s.reps++;
+                              s.nextReviewMs = DateTime.now()
+                                  .add(Duration(days: max(1, s.reps * 2)))
+                                  .millisecondsSinceEpoch;
+                            });
+                            _addXp(5);
+                            LocalStore.saveShadows(_shadows);
+                          },
+                          child: Text(
+                            '✅ أتقنتها (${s.reps})',
+                            style: const TextStyle(fontSize: 12),
                           ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: Colors.redAccent,
-                            ),
-                            onPressed: () {
-                              setState(() => _shadows.remove(s));
-                              LocalStore.saveShadows(_shadows);
-                            },
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: kRed,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                          onPressed: () {
+                            setState(() => _shadows.remove(s));
+                            LocalStore.saveShadows(_shadows);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               );
             },
@@ -2659,7 +3098,10 @@ ${media.srtText}''';
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('▶️ يوتيوب', style: TextStyle(fontSize: 11)),
+                  showCheckmark: false,
+                  label: const Center(
+                    child: Text('يوتيوب', style: TextStyle(fontSize: 12)),
+                  ),
                   selected: _mediaSubTab == 0,
                   onSelected: (_) {
                     setState(() {
@@ -2669,32 +3111,38 @@ ${media.srtText}''';
                   },
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: Text(
-                    '📚 الدروس (${_mediaList.length})',
-                    style: const TextStyle(fontSize: 11),
+                  showCheckmark: false,
+                  label: Center(
+                    child: Text(
+                      'الدروس (${_mediaList.length})',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   selected: _mediaSubTab == 1,
                   onSelected: (_) => setState(() => _mediaSubTab = 1),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: Text(
-                    '🎧 الجمل (${_shadows.length})',
-                    style: const TextStyle(fontSize: 11),
+                  showCheckmark: false,
+                  label: Center(
+                    child: Text(
+                      'الجمل (${_shadows.length})',
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                   selected: _mediaSubTab == 2,
                   onSelected: (_) => setState(() => _mediaSubTab = 2),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               FloatingActionButton.small(
-                backgroundColor: const Color(0xFF00D8FF),
-                foregroundColor: Colors.black,
+                backgroundColor: kBlue,
+                foregroundColor: Colors.white,
                 onPressed: _openMediaDialog,
                 child: const Icon(Icons.add),
               ),
@@ -2724,25 +3172,17 @@ ${media.srtText}''';
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.tealAccent,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
+                  child: DuoButton(
+                    label: _webExtracting
+                        ? 'جارٍ سحب السكربت...'
+                        : 'سحب السكربت بالتوقيت',
+                    icon: Icons.subtitles,
+                    color: kGreen,
+                    shadowColor: kGreenDark,
+                    verticalPadding: 10,
                     onPressed: (_webExtracting || ctrl == null)
                         ? null
                         : _extractCaptionsFromWebView,
-                    icon: const Icon(Icons.subtitles, size: 18),
-                    label: Text(
-                      _webExtracting
-                          ? 'جارٍ سحب السكربت...'
-                          : '⚡ سحب السكربت بالتوقيت',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
                   ),
                 ),
               ],
@@ -2760,14 +3200,16 @@ ${media.srtText}''';
                           style: const TextStyle(color: Colors.white70),
                         ),
                         const SizedBox(height: 12),
-                        ElevatedButton(
+                        DuoButton(
+                          label: 'إعادة المحاولة',
+                          color: kBlue,
+                          shadowColor: kBlueDark,
                           onPressed: () {
                             setState(() {
                               _webError = null;
                               _ensureWebViewInit();
                             });
                           },
-                          child: const Text('إعادة المحاولة'),
                         ),
                       ],
                     ),
@@ -2780,7 +3222,7 @@ ${media.srtText}''';
             child: _mediaList.isEmpty
                 ? const Center(
                     child: Text(
-                      '📚 لا توجد دروس محفوظة بعد\nشغّل فيديو في تبويب يوتيوب واضغط سحب السكربت، أو اضغط + للصق SRT يدوياً',
+                      '📚 لا توجد دروس محفوظة بعد\nشغّل فيديو في يوتيوب واضغط سحب السكربت، أو اضغط + للصق SRT',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white54),
                     ),
@@ -2792,171 +3234,145 @@ ${media.srtText}''';
                       final m = _mediaList[i];
                       final isDownloading = _downloadingMediaId == m.id;
                       final hasAudio = m.hasAudioFile;
-                      return Card(
-                        color: const Color(0xFF0A1124),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(
-                            color: hasAudio
-                                ? const Color.fromRGBO(100, 255, 218, 0.4)
-                                : const Color.fromRGBO(0, 216, 255, 0.25),
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: hasAudio ? kGreen : kBorder,
+                            width: 1.5,
                           ),
                         ),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      m.title,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    m.title,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: hasAudio
-                                          ? const Color.fromRGBO(
-                                              100, 255, 218, 0.2)
-                                          : const Color(0xFF1E293B),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      hasAudio ? '🔊 صوت أوفلاين' : '🔇 بلا صوت',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: hasAudio
-                                            ? Colors.tealAccent
-                                            : Colors.white54,
-                                      ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: hasAudio
+                                        ? kGreen.withAlpha(40)
+                                        : kBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    hasAudio ? '🔊 صوت أوفلاين' : '🔇 بلا صوت',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: hasAudio ? kGreen : Colors.white54,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: isDownloading
-                                          ? null
-                                          : () => _downloadYoutubeAudio(m),
-                                      icon: const Icon(Icons.download, size: 16),
-                                      label: Text(
-                                        isDownloading
-                                            ? 'جارٍ التحميل...'
-                                            : 'تحميل الصوت',
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                    ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DuoButton(
+                                    label: isDownloading
+                                        ? 'جارٍ التحميل...'
+                                        : 'تحميل الصوت',
+                                    icon: Icons.download,
+                                    color: kBg,
+                                    shadowColor: kBorder,
+                                    verticalPadding: 9,
+                                    fontSize: 11,
+                                    onPressed: isDownloading
+                                        ? null
+                                        : () => _downloadYoutubeAudio(m),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () => _attachLocalAudio(m),
-                                      icon: const Icon(Icons.folder_open, size: 16),
-                                      label: const Text(
-                                        'إرفاق من الهاتف',
-                                        style: TextStyle(fontSize: 11),
-                                      ),
-                                    ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: DuoButton(
+                                    label: 'إرفاق من الهاتف',
+                                    icon: Icons.folder_open,
+                                    color: kBg,
+                                    shadowColor: kBorder,
+                                    verticalPadding: 9,
+                                    fontSize: 11,
+                                    onPressed: () => _attachLocalAudio(m),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF8B5CF6),
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      onPressed: () => _sendToGeminiBridge(m),
-                                      icon: const Icon(
-                                        Icons.auto_awesome,
-                                        size: 16,
-                                      ),
-                                      label: const Text(
-                                        'إرسال لجيميناي',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DuoButton(
+                                    label: 'إرسال لجيميناي',
+                                    icon: Icons.auto_awesome,
+                                    color: kPurple,
+                                    shadowColor: kPurpleDark,
+                                    textColor: Colors.black,
+                                    verticalPadding: 10,
+                                    fontSize: 12,
+                                    onPressed: () => _sendToGeminiBridge(m),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF00D8FF),
-                                        foregroundColor: Colors.black,
-                                      ),
-                                      onPressed: _apiBusy
-                                          ? null
-                                          : () => _analyzeViaGeminiApi(m),
-                                      icon: const Icon(Icons.bolt, size: 16),
-                                      label: Text(
-                                        _apiBusy ? 'يحلل...' : 'تحليل API',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: DuoButton(
+                                    label: _apiBusy ? 'يحلل...' : 'تحليل API',
+                                    icon: Icons.bolt,
+                                    color: kBlue,
+                                    shadowColor: kBlueDark,
+                                    verticalPadding: 10,
+                                    fontSize: 12,
+                                    onPressed: _apiBusy
+                                        ? null
+                                        : () => _analyzeViaGeminiApi(m),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.tealAccent,
-                                        foregroundColor: Colors.black,
-                                      ),
-                                      onPressed: () => _openShadowingReader(m),
-                                      icon:
-                                          const Icon(Icons.headphones, size: 16),
-                                      label: const Text(
-                                        'قارئ Shadowing وحفظ الجمل',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DuoButton(
+                                    label: 'قارئ Shadowing وحفظ الجمل',
+                                    icon: Icons.headphones,
+                                    color: kGreen,
+                                    shadowColor: kGreenDark,
+                                    verticalPadding: 10,
+                                    fontSize: 12,
+                                    onPressed: () => _openShadowingReader(m),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      size: 20,
-                                      color: Colors.redAccent,
-                                    ),
-                                    onPressed: () {
-                                      setState(() => _mediaList.remove(m));
-                                      LocalStore.saveMedia(_mediaList);
-                                    },
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 20,
+                                    color: kRed,
                                   ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                  onPressed: () {
+                                    setState(() => _mediaList.remove(m));
+                                    LocalStore.saveMedia(_mediaList);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -2967,12 +3383,12 @@ ${media.srtText}''';
   }
 
   String _rankForXp(int xp) {
-    if (xp >= 2000) return 'S-Rank';
-    if (xp >= 1200) return 'A-Rank';
-    if (xp >= 700) return 'B-Rank';
-    if (xp >= 350) return 'C-Rank';
-    if (xp >= 120) return 'D-Rank';
-    return 'E-Rank';
+    if (xp >= 2000) return 'S-Rank • Shadow Monarch';
+    if (xp >= 1200) return 'A-Rank Hunter';
+    if (xp >= 700) return 'B-Rank Hunter';
+    if (xp >= 350) return 'C-Rank Hunter';
+    if (xp >= 120) return 'D-Rank Hunter';
+    return 'E-Rank Hunter';
   }
 
   void _launchTrainingFromNode({required String level, bool medical = false}) {
@@ -2988,6 +3404,7 @@ ${media.srtText}''';
     _prepareTrainingRound();
   }
 
+  // Duolingo Winding Path + Solo Leveling Hunter Card & Animated Bot
   Widget _buildMapTab() {
     final total = _vocab.length;
     final dueCount = _vocab.where((v) => v.isDue).length;
@@ -2997,91 +3414,102 @@ ${media.srtText}''';
     final rank = _rankForXp(_xp);
 
     final nodes = [
-      {
-        'key': 'A1',
-        'title': 'المرحلة 1 • Goethe A1',
-        'subtitle': 'الأساسيات اليومية والجمل البسيطة',
-        'medical': false,
-      },
-      {
-        'key': 'A2',
-        'title': 'المرحلة 2 • Goethe A2',
-        'subtitle': 'المواقف اليومية والروتين والعمل',
-        'medical': false,
-      },
-      {
-        'key': 'B1',
-        'title': 'المرحلة 3 • Goethe B1',
-        'subtitle': 'الاستقلالية اللغوية وسرد الأحداث',
-        'medical': false,
-      },
-      {
-        'key': 'B2',
-        'title': 'المرحلة 4 • Goethe B2',
-        'subtitle': 'النقاش والحجج والاستعداد للامتحان',
-        'medical': false,
-      },
-      {
-        'key': 'C1',
-        'title': 'المرحلة 5 • Goethe C1',
-        'subtitle': 'الطلاقة الأكاديمية والتعبير الدقيق',
-        'medical': false,
-      },
-      {
-        'key': 'MED',
-        'title': 'المسار التخصصي • الطبي FSP',
-        'subtitle': 'المصطلحات الطبية ومقابلها العامي للمريض',
-        'medical': true,
-      },
+      {'key': 'A1', 'title': 'Goethe A1', 'medical': false, 'align': 0.0},
+      {'key': 'A2', 'title': 'Goethe A2', 'medical': false, 'align': 0.45},
+      {'key': 'B1', 'title': 'Goethe B1', 'medical': false, 'align': -0.45},
+      {'key': 'B2', 'title': 'Goethe B2', 'medical': false, 'align': 0.45},
+      {'key': 'C1', 'title': 'Goethe C1', 'medical': false, 'align': -0.45},
+      {'key': 'MED', 'title': 'الطبي FSP', 'medical': true, 'align': 0.0},
     ];
 
+    int activeNodeIdx = 3;
+    for (int i = 0; i < nodes.length; i++) {
+      final isMed = nodes[i]['medical'] as bool;
+      final key = nodes[i]['key'] as String;
+      final list = isMed
+          ? _vocab.where((v) => v.domain == 'medical')
+          : _vocab.where((v) => v.domain != 'medical' && v.level == key);
+      if (list.any((v) => v.isDue)) {
+        activeNodeIdx = i;
+        break;
+      }
+    }
+
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A1124),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color.fromRGBO(0, 216, 255, 0.45)),
+            color: kCard,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: kBorder, width: 1.5),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '⚡ المستوى $levelNum • $rank',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF00D8FF),
+              HunterAvatarWidget(xp: _xp),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'المستوى $levelNum',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: kGold.withAlpha(35),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '⚡ $_xp XP',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: kGold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Text(
-                    '$_xp XP',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.amberAccent,
+                    const SizedBox(height: 2),
+                    Text(
+                      rank,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: kPurple,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: xpInLevel / 100.0,
-                backgroundColor: const Color(0xFF1E293B),
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(Color(0xFF00D8FF)),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'المتبقي للمستوى القادم: ${100 - xpInLevel} XP',
-                style: const TextStyle(fontSize: 12, color: Colors.white60),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: xpInLevel / 100.0,
+                        backgroundColor: kBg,
+                        valueColor: const AlwaysStoppedAnimation<Color>(kGreen),
+                        minHeight: 10,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'المتبقي للتطور القادم: ${100 - xpInLevel} XP',
+                      style: const TextStyle(fontSize: 11, color: Colors.white60),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -3089,46 +3517,43 @@ ${media.srtText}''';
         const SizedBox(height: 10),
         Row(
           children: [
-            _statCard('إجمالي الكلمات', '$total', const Color(0xFF00D8FF)),
+            _statCard('إجمالي', '$total', kBlue),
             const SizedBox(width: 8),
-            _statCard('للمراجعة اليوم', '$dueCount', Colors.amberAccent),
+            _statCard('للمراجعة', '$dueCount', kGold),
             const SizedBox(width: 8),
-            _statCard('متقَنة', '$masteredCount', Colors.tealAccent),
+            _statCard('متقَنة', '$masteredCount', kGreen),
           ],
         ),
-        const SizedBox(height: 18),
-        const Text(
-          '🌳 شجرة التدريب والمسار الأساسي',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+        const SizedBox(height: 20),
+        const Center(
+          child: Text(
+            'مسار الصيّاد • اضغط على أي مرحلة للتدريب',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Colors.white70,
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'اضغط على أي مرحلة لبدء التدريب المباشر على كلماتها:',
-          style: TextStyle(fontSize: 12, color: Colors.white60),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         for (int i = 0; i < nodes.length; i++)
-          _buildTreeNode(
+          _buildWindingNode(
             keyName: nodes[i]['key'] as String,
             title: nodes[i]['title'] as String,
-            subtitle: nodes[i]['subtitle'] as String,
             isMedical: nodes[i]['medical'] as bool,
-            isLast: i == nodes.length - 1,
+            alignX: nodes[i]['align'] as double,
+            isActive: i == activeNodeIdx,
           ),
       ],
     );
   }
 
-  Widget _buildTreeNode({
+  Widget _buildWindingNode({
     required String keyName,
     required String title,
-    required String subtitle,
     required bool isMedical,
-    required bool isLast,
+    required double alignX,
+    required bool isActive,
   }) {
     final items = isMedical
         ? _vocab.where((v) => v.domain == 'medical').toList()
@@ -3138,125 +3563,124 @@ ${media.srtText}''';
     final mastered = items.where((v) => v.isMastered).length;
     final due = items.where((v) => v.isDue).length;
     final ratio = items.isEmpty ? 0.0 : mastered / items.length;
-    final accent = isMedical ? Colors.tealAccent : const Color(0xFF00D8FF);
+    final nodeColor = isMedical
+        ? kPurple
+        : (isActive ? kGreen : (items.isNotEmpty ? kBlue : const Color(0xFF2B3E47)));
+    final shadowColor = isMedical
+        ? kPurpleDark
+        : (isActive ? kGreenDark : (items.isNotEmpty ? kBlueDark : kBg));
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 34,
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: items.isNotEmpty ? accent : const Color(0xFF1E293B),
-                  border: Border.all(color: accent, width: 2),
-                ),
-                child: Center(
-                  child: Text(
-                    isMedical ? '🩺' : keyName,
-                    style: TextStyle(
-                      fontSize: isMedical ? 11 : 9,
-                      fontWeight: FontWeight.bold,
-                      color: items.isNotEmpty ? Colors.black : Colors.white70,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Align(
+        alignment: Alignment(alignX, 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (isActive) ...[
+              const SystemBotWidget(mood: 'idle', size: 52),
+              const SizedBox(width: 10),
+            ],
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isActive)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kCard,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: kGreen, width: 1.5),
+                    ),
+                    child: const Text(
+                      'ابدأ الآن',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: kGreen,
+                      ),
                     ),
                   ),
-                ),
-              ),
-              if (!isLast)
-                Container(
-                  width: 2,
-                  height: 92,
-                  color: const Color.fromRGBO(0, 216, 255, 0.35),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0A1124),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isMedical
-                    ? const Color.fromRGBO(100, 255, 218, 0.35)
-                    : const Color.fromRGBO(0, 216, 255, 0.3),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: accent,
+                GestureDetector(
+                  onTap: () => _launchTrainingFromNode(
+                    level: isMedical ? 'ALL' : keyName,
+                    medical: isMedical,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 11, color: Colors.white60),
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: ratio,
-                  backgroundColor: const Color(0xFF1E293B),
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 86,
+                    height: 86,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 84,
+                          height: 84,
+                          child: CircularProgressIndicator(
+                            value: ratio,
+                            strokeWidth: 6,
+                            backgroundColor: kBorder,
+                            valueColor: AlwaysStoppedAnimation<Color>(nodeColor),
+                          ),
+                        ),
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: nodeColor,
+                            border: Border(
+                              bottom: BorderSide(color: shadowColor, width: 5),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              isMedical ? '🩺' : keyName,
+                              style: TextStyle(
+                                fontSize: isMedical ? 24 : 20,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'متقَنة: $mastered / ${items.length} • مستحق: $due',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _launchTrainingFromNode(
-                        level: isMedical ? 'ALL' : keyName,
-                        medical: isMedical,
-                      ),
-                      child: Text(
-                        'تدرّب الآن ⟵',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: accent,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  '${items.length} كلمة • مستحق $due',
+                  style: const TextStyle(fontSize: 11, color: Colors.white54),
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
   Widget _statCard(String label, String value, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF0A1124),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          color: kCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kBorder, width: 1.5),
         ),
         child: Column(
           children: [
@@ -3264,11 +3688,11 @@ ${media.srtText}''';
               value,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w900,
                 color: color,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               label,
               textAlign: TextAlign.center,
@@ -3280,19 +3704,75 @@ ${media.srtText}''';
     );
   }
 
+  Widget _buildStyledGermanWord(VocabItem item, {double fontSize = 18}) {
+    final art = item.article;
+    if (art == null) {
+      return Text(
+        item.displayForm,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+        ),
+      );
+    }
+    final artColor = art == 'der' ? kBlue : (art == 'die' ? kPink : kGreen);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: RichText(
+        textAlign: TextAlign.center,
+        text: TextSpan(
+          children: [
+            TextSpan(
+              text: '$art ',
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w900,
+                color: artColor,
+              ),
+            ),
+            TextSpan(
+              text: item.nounWithoutArticle,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTrainingTab() {
     final pool = _trainingPool;
+    final progress =
+        pool.isEmpty ? 0.0 : ((_cardIndex % pool.length) + 1) / pool.length;
 
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: kCard,
+              valueColor: const AlwaysStoppedAnimation<Color>(kGreen),
+              minHeight: 10,
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('SRS'),
+                  showCheckmark: false,
+                  label: const Center(child: Text('SRS')),
                   selected: _trainingMode == 0,
                   onSelected: (_) {
                     setState(() {
@@ -3304,10 +3784,11 @@ ${media.srtText}''';
                   },
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('اختيار'),
+                  showCheckmark: false,
+                  label: const Center(child: Text('اختيار')),
                   selected: _trainingMode == 1,
                   onSelected: (_) {
                     setState(() {
@@ -3319,10 +3800,11 @@ ${media.srtText}''';
                   },
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('الأداة'),
+                  showCheckmark: false,
+                  label: const Center(child: Text('الأداة')),
                   selected: _trainingMode == 2,
                   onSelected: (_) {
                     setState(() {
@@ -3334,10 +3816,11 @@ ${media.srtText}''';
                   },
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('توصيل'),
+                  showCheckmark: false,
+                  label: const Center(child: Text('توصيل')),
                   selected: _trainingMode == 3,
                   onSelected: (_) {
                     setState(() {
@@ -3351,12 +3834,13 @@ ${media.srtText}''';
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 FilterChip(
+                  showCheckmark: false,
                   label: const Text('طبي فقط 🩺'),
                   selected: _filterMedicalOnly,
                   onSelected: (v) {
@@ -3371,6 +3855,7 @@ ${media.srtText}''';
                 ),
                 const SizedBox(width: 6),
                 FilterChip(
+                  showCheckmark: false,
                   label: const Text('المستحق ⏰'),
                   selected: _dueOnlyTraining,
                   onSelected: (v) {
@@ -3386,7 +3871,8 @@ ${media.srtText}''';
                 const SizedBox(width: 6),
                 for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
                   ChoiceChip(
-                    label: Text(lvl == 'ALL' ? 'كل المستويات' : lvl),
+                    showCheckmark: false,
+                    label: Text(lvl == 'ALL' ? 'الكل' : lvl),
                     selected: _trainingLevelFilter == lvl,
                     onSelected: (_) {
                       setState(() {
@@ -3403,7 +3889,30 @@ ${media.srtText}''';
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: kBorder),
+            ),
+            child: Row(
+              children: [
+                SystemBotWidget(mood: _botMood, size: 36),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _botMessage,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: pool.isEmpty
                 ? Center(
@@ -3433,110 +3942,128 @@ ${media.srtText}''';
     return Column(
       children: [
         Expanded(
-          child: GestureDetector(
-            onTap: () => setState(() => _showAnswer = !_showAnswer),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A1124),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color.fromRGBO(0, 216, 255, 0.35),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: GestureDetector(
+              onTap: () => setState(() => _showAnswer = !_showAnswer),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: kBorder, width: 2),
                 ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '${item.level} • ${item.type}',
-                    style: const TextStyle(fontSize: 12, color: Colors.white54),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    item.displayForm,
-                    textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (_showAnswer) ...[
-                    const SizedBox(height: 18),
-                    const Divider(color: Colors.white12),
-                    const SizedBox(height: 12),
-                    Text(
-                      item.translationAr.isEmpty ? '—' : item.translationAr,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amberAccent,
-                      ),
-                    ),
-                    if (item.medicalLay.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '↔ ${item.medicalLay}',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.tealAccent,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
-                      ),
-                    ],
-                    if (item.exampleDe.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        item.exampleDe,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.white70,
+                        decoration: BoxDecoration(
+                          color: kBg,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ),
-                    ],
-                    if (item.hasAudio) ...[
-                      const SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isPlaying
-                              ? Colors.redAccent
-                              : Colors.tealAccent,
-                          foregroundColor: Colors.black,
-                        ),
-                        onPressed: () => _playAudioSegment(
-                          keyId: 'srs_${item.id}',
-                          path: item.audioPath,
-                          startMs: item.audioStartMs,
-                          endMs: item.audioEndMs,
-                        ),
-                        icon: Icon(
-                          isPlaying ? Icons.stop : Icons.volume_up,
-                          size: 18,
-                        ),
-                        label: Text(
-                          isPlaying
-                              ? 'إيقاف الصوت'
-                              : '🔊 سماع المثال بالصوت الأصلي',
+                        child: Text(
+                          '${item.level} • ${item.type}',
                           style: const TextStyle(
-                            fontWeight: FontWeight.bold,
                             fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: kBlue,
                           ),
                         ),
                       ),
+                      const SizedBox(height: 20),
+                      _buildStyledGermanWord(item, fontSize: 24),
+                      if (_showAnswer) ...[
+                        const SizedBox(height: 18),
+                        const Divider(color: kBorder),
+                        const SizedBox(height: 12),
+                        Text(
+                          item.translationAr.isEmpty ? '—' : item.translationAr,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: kGold,
+                          ),
+                        ),
+                        if (item.medicalLay.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            '🩺 ↔ ${item.medicalLay}',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: kPurple,
+                            ),
+                          ),
+                        ],
+                        if (item.exampleDe.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: kBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  item.exampleDe,
+                                  textDirection: TextDirection.ltr,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                if (item.exampleAr.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    item.exampleAr,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white60,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (item.hasAudio) ...[
+                          const SizedBox(height: 14),
+                          DuoButton(
+                            label: isPlaying
+                                ? 'إيقاف الصوت'
+                                : 'سماع المثال بالصوت الأصلي',
+                            icon: isPlaying ? Icons.stop : Icons.volume_up,
+                            color: isPlaying ? kRed : kGreen,
+                            shadowColor: isPlaying ? kRedDark : kGreenDark,
+                            onPressed: () => _playAudioSegment(
+                              keyId: 'srs_${item.id}',
+                              path: item.audioPath,
+                              startMs: item.audioStartMs,
+                              endMs: item.audioEndMs,
+                            ),
+                          ),
+                        ],
+                      ] else ...[
+                        const SizedBox(height: 36),
+                        const Text(
+                          'اضغط على البطاقة لإظهار المعنى',
+                          style: TextStyle(fontSize: 13, color: Colors.white38),
+                        ),
+                      ],
                     ],
-                  ] else ...[
-                    const SizedBox(height: 24),
-                    const Text(
-                      'اضغط لإظهار المعنى',
-                      style: TextStyle(fontSize: 13, color: Colors.white38),
-                    ),
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -3546,35 +4073,29 @@ ${media.srtText}''';
           Row(
             children: [
               Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
-                    foregroundColor: Colors.white,
-                  ),
+                child: DuoButton(
+                  label: 'صعب',
+                  color: kRed,
+                  shadowColor: kRedDark,
                   onPressed: () => _rateCard(item, 0),
-                  child: const Text('صعب'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00D8FF),
-                    foregroundColor: Colors.black,
-                  ),
+                child: DuoButton(
+                  label: 'جيد',
+                  color: kBlue,
+                  shadowColor: kBlueDark,
                   onPressed: () => _rateCard(item, 1),
-                  child: const Text('جيد'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.tealAccent,
-                    foregroundColor: Colors.black,
-                  ),
+                child: DuoButton(
+                  label: 'سهل',
+                  color: kGreen,
+                  shadowColor: kGreenDark,
                   onPressed: () => _rateCard(item, 2),
-                  child: const Text('سهل'),
                 ),
               ),
             ],
@@ -3585,69 +4106,65 @@ ${media.srtText}''';
 
   Widget _buildQuizCard(VocabItem item) {
     final correct = item.translationAr.isEmpty ? '—' : item.translationAr;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0A1124),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Text(
-            item.displayForm,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: kBorder, width: 2),
             ),
+            child: _buildStyledGermanWord(item, fontSize: 22),
           ),
-        ),
-        const SizedBox(height: 16),
-        for (final opt in _quizOptions) ...[
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              backgroundColor: _selectedAnswer == null
-                  ? const Color(0xFF1E293B)
+          const SizedBox(height: 14),
+          for (final opt in _quizOptions) ...[
+            DuoButton(
+              label: opt,
+              color: _selectedAnswer == null
+                  ? kCard
                   : (opt == correct
-                      ? Colors.teal
-                      : (opt == _selectedAnswer
-                          ? Colors.redAccent
-                          : const Color(0xFF1E293B))),
-              foregroundColor: Colors.white,
+                      ? kGreen
+                      : (opt == _selectedAnswer ? kRed : kCard)),
+              shadowColor: _selectedAnswer == null
+                  ? kBorder
+                  : (opt == correct
+                      ? kGreenDark
+                      : (opt == _selectedAnswer ? kRedDark : kBorder)),
+              onPressed: _selectedAnswer != null
+                  ? null
+                  : () {
+                      setState(() => _selectedAnswer = opt);
+                      if (opt == correct) {
+                        _addXp(5);
+                        _setBotReaction('happy', 'إجابة صحيحة! (+5 XP)');
+                      } else {
+                        _setBotReaction('oops', 'الإجابة الصحيحة: $correct');
+                      }
+                    },
             ),
-            onPressed: _selectedAnswer != null
-                ? null
-                : () {
-                    setState(() => _selectedAnswer = opt);
-                    if (opt == correct) {
-                      _addXp(5);
-                    }
-                  },
-            child: Text(opt, style: const TextStyle(fontSize: 16)),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
+          if (_selectedAnswer != null) ...[
+            const SizedBox(height: 6),
+            DuoButton(
+              label: 'الكلمة التالية',
+              icon: Icons.arrow_back,
+              color: kBlue,
+              shadowColor: kBlueDark,
+              onPressed: () {
+                setState(() {
+                  _selectedAnswer = null;
+                  _cardIndex++;
+                });
+                _prepareTrainingRound();
+              },
+            ),
+          ],
         ],
-        if (_selectedAnswer != null)
-          TextButton(
-            onPressed: () {
-              setState(() {
-                _selectedAnswer = null;
-                _cardIndex++;
-              });
-              _prepareTrainingRound();
-            },
-            child: const Text(
-              'الكلمة التالية ⟵',
-              style: TextStyle(color: Color(0xFF00D8FF), fontSize: 16),
-            ),
-          ),
-      ],
+      ),
     );
   }
 
@@ -3660,9 +4177,9 @@ ${media.srtText}''';
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A1124),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white12),
+            color: kCard,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: kBorder, width: 2),
           ),
           child: Column(
             children: [
@@ -3679,62 +4196,67 @@ ${media.srtText}''';
               const SizedBox(height: 8),
               Text(
                 item.translationAr,
-                style: const TextStyle(fontSize: 16, color: Colors.amberAccent),
+                style: const TextStyle(fontSize: 16, color: kGold),
               ),
             ],
           ),
         ),
         const SizedBox(height: 20),
         Row(
-          children: ['der', 'die', 'das'].map((art) {
-            Color bg = const Color(0xFF1E293B);
+          children: [
+            {'a': 'der', 'c': kBlue, 's': kBlueDark},
+            {'a': 'die', 'c': kPink, 's': kRedDark},
+            {'a': 'das', 'c': kGreen, 's': kGreenDark},
+          ].map((entry) {
+            final art = entry['a'] as String;
+            Color bg = kCard;
+            Color sh = kBorder;
             if (_selectedAnswer != null) {
               if (art == correct) {
-                bg = Colors.teal;
+                bg = entry['c'] as Color;
+                sh = entry['s'] as Color;
               } else if (art == _selectedAnswer) {
-                bg = Colors.redAccent;
+                bg = kRed;
+                sh = kRedDark;
               }
             }
             return Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: bg,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
+                child: DuoButton(
+                  label: art,
+                  color: bg,
+                  shadowColor: sh,
+                  fontSize: 18,
+                  verticalPadding: 14,
                   onPressed: _selectedAnswer != null
                       ? null
                       : () {
                           setState(() => _selectedAnswer = art);
-                          if (art == correct) _addXp(5);
+                          if (art == correct) {
+                            _addXp(5);
+                            _setBotReaction('happy', 'أداة صحيحة! (+5 XP)');
+                          } else {
+                            _setBotReaction('oops', 'الأداة الصحيحة هي: $correct');
+                          }
                         },
-                  child: Text(
-                    art,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                 ),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (_selectedAnswer != null)
-          TextButton(
+          DuoButton(
+            label: 'الاسم التالي',
+            color: kBlue,
+            shadowColor: kBlueDark,
             onPressed: () {
               setState(() {
                 _selectedAnswer = null;
                 _cardIndex++;
               });
             },
-            child: const Text(
-              'الاسم التالي ⟵',
-              style: TextStyle(color: Color(0xFF00D8FF), fontSize: 16),
-            ),
           ),
       ],
     );
@@ -3754,7 +4276,7 @@ ${media.srtText}''';
             child: Text(
               _wrongPairNote!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+              style: const TextStyle(color: kRed, fontSize: 13),
             ),
           ),
         Expanded(
@@ -3767,17 +4289,14 @@ ${media.srtText}''';
                     final picked = _pickedDeId == v.id;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: done
-                              ? Colors.teal.withAlpha(80)
-                              : (picked
-                                  ? const Color(0xFF00D8FF)
-                                  : const Color(0xFF1E293B)),
-                          foregroundColor:
-                              picked ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
+                      child: DuoButton(
+                        label: v.displayForm,
+                        color: done
+                            ? kGreen.withAlpha(60)
+                            : (picked ? kBlue : kCard),
+                        shadowColor: done
+                            ? kBg
+                            : (picked ? kBlueDark : kBorder),
                         onPressed: done
                             ? null
                             : () {
@@ -3787,12 +4306,6 @@ ${media.srtText}''';
                                 });
                                 _evaluateMatchSelection();
                               },
-                        child: Text(
-                          v.displayForm,
-                          textDirection: TextDirection.ltr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     );
                   }).toList(),
@@ -3806,17 +4319,15 @@ ${media.srtText}''';
                     final picked = _pickedArId == v.id;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: done
-                              ? Colors.teal.withAlpha(80)
-                              : (picked
-                                  ? Colors.amberAccent
-                                  : const Color(0xFF1E293B)),
-                          foregroundColor:
-                              picked ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
+                      child: DuoButton(
+                        label: v.translationAr,
+                        color: done
+                            ? kGreen.withAlpha(60)
+                            : (picked ? kGold : kCard),
+                        shadowColor: done
+                            ? kBg
+                            : (picked ? kGoldDark : kBorder),
+                        textColor: picked ? Colors.black : Colors.white,
                         onPressed: done
                             ? null
                             : () {
@@ -3826,11 +4337,6 @@ ${media.srtText}''';
                                 });
                                 _evaluateMatchSelection();
                               },
-                        child: Text(
-                          v.translationAr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     );
                   }).toList(),
@@ -3840,16 +4346,11 @@ ${media.srtText}''';
           ),
         ),
         if (allDone)
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: Colors.black,
-            ),
+          DuoButton(
+            label: '🎉 أحسنت! جولة جديدة',
+            color: kGreen,
+            shadowColor: kGreenDark,
             onPressed: () => setState(() => _prepareTrainingRound()),
-            child: const Text(
-              '🎉 أحسنت! جولة جديدة',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
           ),
       ],
     );
@@ -3886,9 +4387,9 @@ ${media.srtText}''';
                         : 'بحث في البنك العام...',
                     prefixIcon: const Icon(Icons.search, size: 20),
                     filled: true,
-                    fillColor: const Color(0xFF0A1124),
+                    fillColor: kCard,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -3896,9 +4397,8 @@ ${media.srtText}''';
               ),
               const SizedBox(width: 8),
               FloatingActionButton.small(
-                backgroundColor:
-                    medicalOnly ? Colors.tealAccent : const Color(0xFF00D8FF),
-                foregroundColor: Colors.black,
+                backgroundColor: medicalOnly ? kPurple : kGreen,
+                foregroundColor: Colors.white,
                 onPressed: () =>
                     _openImportDialog(defaultMedical: medicalOnly),
                 child: const Icon(Icons.add),
@@ -3912,6 +4412,7 @@ ${media.srtText}''';
           child: Row(
             children: [
               FilterChip(
+                showCheckmark: false,
                 label: const Text('للمراجعة ⏰'),
                 selected: _dueOnlyFilter,
                 onSelected: (v) => setState(() => _dueOnlyFilter = v),
@@ -3919,7 +4420,8 @@ ${media.srtText}''';
               const SizedBox(width: 6),
               for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
                 ChoiceChip(
-                  label: Text(lvl == 'ALL' ? 'كل المستويات' : lvl),
+                  showCheckmark: false,
+                  label: Text(lvl == 'ALL' ? 'الكل' : lvl),
                   selected: _levelFilter == lvl,
                   onSelected: (_) => setState(() => _levelFilter = lvl),
                 ),
@@ -3927,6 +4429,7 @@ ${media.srtText}''';
               ],
               for (final tp in ['ALL', 'Nomen', 'Verb', 'Adjektiv']) ...[
                 ChoiceChip(
+                  showCheckmark: false,
                   label: Text(tp == 'ALL' ? 'كل الأنواع' : tp),
                   selected: _typeFilter == tp,
                   onSelected: (_) => setState(() => _typeFilter = tp),
@@ -3954,134 +4457,133 @@ ${media.srtText}''';
                   itemBuilder: (_, i) {
                     final v = filtered[i];
                     final isPlaying = _playingKey == 'voc_${v.id}';
-                    return Card(
-                      color: const Color(0xFF0A1124),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: medicalOnly
-                              ? const Color.fromRGBO(100, 255, 218, 0.25)
-                              : const Color.fromRGBO(0, 216, 255, 0.25),
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: medicalOnly ? kPurple.withAlpha(90) : kBorder,
+                          width: 1.5,
                         ),
                       ),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        const Color.fromRGBO(103, 58, 183, 0.35),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${v.level} • ${v.type}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white70,
-                                    ),
-                                  ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                                if (v.isDue) ...[
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    '⏰ مستحق',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.amberAccent,
-                                    ),
-                                  ),
-                                ],
-                                const Spacer(),
-                                Text(
-                                  '🔁 ×${v.occurrences}',
+                                decoration: BoxDecoration(
+                                  color: kBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${v.level} • ${v.type}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: Colors.amber,
+                                    fontWeight: FontWeight.bold,
+                                    color: kBlue,
+                                  ),
+                                ),
+                              ),
+                              if (v.isDue) ...[
+                                const SizedBox(width: 6),
+                                const Text(
+                                  '⏰ مستحق',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: kGold,
                                   ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                v.displayForm,
-                                textDirection: TextDirection.ltr,
+                              const Spacer(),
+                              Text(
+                                '🔁 ×${v.occurrences}',
                                 style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              v.translationAr.isEmpty ? '—' : v.translationAr,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.amberAccent,
-                              ),
-                            ),
-                            if (v.medicalLay.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  '🩺 ↔ ${v.medicalLay}',
-                                  textDirection: TextDirection.ltr,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.tealAccent,
-                                  ),
+                                  fontSize: 11,
+                                  color: Colors.white60,
                                 ),
                               ),
                             ],
-                            if (v.exampleDe.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF030712),
-                                  borderRadius: BorderRadius.circular(10),
+                          ),
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _buildStyledGermanWord(v, fontSize: 18),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            v.translationAr.isEmpty ? '—' : v.translationAr,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: kGold,
+                            ),
+                          ),
+                          if (v.medicalLay.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '🩺 ↔ ${v.medicalLay}',
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: kPurple,
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            v.exampleDe,
-                                            textDirection: TextDirection.ltr,
-                                            textAlign: TextAlign.left,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.white70,
-                                            ),
+                              ),
+                            ),
+                          ],
+                          if (v.exampleDe.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: kBg,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          v.exampleDe,
+                                          textDirection: TextDirection.ltr,
+                                          textAlign: TextAlign.left,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white70,
                                           ),
                                         ),
-                                        if (v.hasAudio)
-                                          IconButton(
+                                      ),
+                                      if (v.hasAudio)
+                                        Container(
+                                          margin: const EdgeInsets.only(right: 6),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isPlaying ? kRed : kGreen,
+                                          ),
+                                          child: IconButton(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 36,
+                                              minHeight: 36,
+                                            ),
+                                            padding: EdgeInsets.zero,
                                             tooltip: 'سماع المثال بالصوت الأصلي',
                                             icon: Icon(
                                               isPlaying
-                                                  ? Icons.stop_circle
+                                                  ? Icons.stop
                                                   : Icons.volume_up,
-                                              color: isPlaying
-                                                  ? Colors.redAccent
-                                                  : Colors.tealAccent,
-                                              size: 22,
+                                              color: Colors.white,
+                                              size: 20,
                                             ),
                                             onPressed: () => _playAudioSegment(
                                               keyId: 'voc_${v.id}',
@@ -4090,60 +4592,61 @@ ${media.srtText}''';
                                               endMs: v.audioEndMs,
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                    if (v.exampleAr.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        v.exampleAr,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.white54,
                                         ),
-                                      ),
                                     ],
+                                  ),
+                                  if (v.exampleAr.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      v.exampleAr,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white54,
+                                      ),
+                                    ),
                                   ],
+                                ],
+                              ),
+                            ),
+                          ],
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: kRed,
+                                    ),
+                                    onPressed: () => _deleteItem(v),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: kBlue,
+                                    ),
+                                    onPressed: () =>
+                                        _openImportDialog(editTarget: v),
+                                  ),
+                                ],
+                              ),
+                              TextButton(
+                                onPressed: () => _toggleDomain(v),
+                                child: Text(
+                                  medicalOnly ? '📚 نقل للعام' : '🩺 نقل للطبي',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: kBlue,
+                                  ),
                                 ),
                               ),
                             ],
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 18,
-                                        color: Colors.redAccent,
-                                      ),
-                                      onPressed: () => _deleteItem(v),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 18,
-                                        color: Color(0xFF00D8FF),
-                                      ),
-                                      onPressed: () =>
-                                          _openImportDialog(editTarget: v),
-                                    ),
-                                  ],
-                                ),
-                                TextButton(
-                                  onPressed: () => _toggleDomain(v),
-                                  child: Text(
-                                    medicalOnly ? '📚 نقل للعام' : '🩺 نقل للطبي',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.tealAccent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -4168,13 +4671,14 @@ ${media.srtText}''';
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF050B1A),
+        backgroundColor: kBg,
+        elevation: 0,
         title: Text(
-          _storageOk ? 'THE SYSTEM • v6' : 'THE SYSTEM • وضع الذاكرة',
+          _storageOk ? 'THE SYSTEM • v7' : 'THE SYSTEM • وضع الذاكرة',
           style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF00D8FF),
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            color: kGreen,
           ),
         ),
         actions: [
@@ -4182,13 +4686,13 @@ ${media.srtText}''';
             tooltip: 'إعدادات Gemini API',
             icon: Icon(
               Icons.settings,
-              color: _apiKey.isNotEmpty ? Colors.tealAccent : Colors.white70,
+              color: _apiKey.isNotEmpty ? kGreen : Colors.white70,
             ),
             onPressed: _openApiSettingsDialog,
           ),
           IconButton(
             tooltip: 'نسخ نسخة احتياطية JSON',
-            icon: const Icon(Icons.copy_all, color: Color(0xFF00D8FF)),
+            icon: const Icon(Icons.copy_all, color: kBlue),
             onPressed: _exportJson,
           ),
         ],
@@ -4199,7 +4703,7 @@ ${media.srtText}''';
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: const Color(0xFF1E1B4B),
+              color: const Color(0xFF2E1065),
               child: Row(
                 children: [
                   const Expanded(
@@ -4208,24 +4712,22 @@ ${media.srtText}''';
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.amberAccent,
+                        color: kGold,
                       ),
                     ),
                   ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.tealAccent,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                    ),
+                  DuoButton(
+                    label: 'استيراد الكل',
+                    color: kGreen,
+                    shadowColor: kGreenDark,
+                    verticalPadding: 6,
+                    fontSize: 11,
                     onPressed: () {
                       final raw = _detectedClipJson!;
                       final res = _analyzeOrImport(
                         raw,
                         commit: true,
+                        linkedMediaId: _activeBridgeMedia?.id ?? '',
                         linkedAudioPath: _activeBridgeMedia?.audioPath ?? '',
                         linkedMediaTitle: _activeBridgeMedia?.title ?? '',
                       );
@@ -4233,13 +4735,6 @@ ${media.srtText}''';
                         SnackBar(content: Text('⚡ $res')),
                       );
                     },
-                    child: const Text(
-                      'استيراد الكل',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                      ),
-                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18, color: Colors.white60),
@@ -4256,48 +4751,53 @@ ${media.srtText}''';
           Expanded(child: pages[_tabIndex]),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tabIndex,
-        onTap: (i) {
-          setState(() {
-            _tabIndex = i;
-            if (i == 1) {
-              _showAnswer = false;
-              _selectedAnswer = null;
-              _prepareTrainingRound();
-            } else if (i == 3 && _mediaSubTab == 0) {
-              _ensureWebViewInit();
-            }
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFF050B1A),
-        selectedItemColor: const Color(0xFF00D8FF),
-        unselectedItemColor: Colors.white54,
-        selectedFontSize: 11,
-        unselectedFontSize: 10,
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.account_tree),
-            label: 'الشجرة',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.sports_esports),
-            label: 'تدريب',
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.medical_services),
-            label: 'طبي ($medCount)',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.play_circle_fill),
-            label: 'يوتيوب',
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.menu_book),
-            label: 'البنك ($genCount)',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: kBorder, width: 1.5)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _tabIndex,
+          onTap: (i) {
+            setState(() {
+              _tabIndex = i;
+              if (i == 1) {
+                _showAnswer = false;
+                _selectedAnswer = null;
+                _prepareTrainingRound();
+              } else if (i == 3 && _mediaSubTab == 0) {
+                _ensureWebViewInit();
+              }
+            });
+          },
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: kBg,
+          selectedItemColor: kGreen,
+          unselectedItemColor: Colors.white54,
+          selectedFontSize: 11,
+          unselectedFontSize: 10,
+          items: [
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.account_tree),
+              label: 'الشجرة',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.sports_esports),
+              label: 'تدريب',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.medical_services),
+              label: 'طبي ($medCount)',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.play_circle_fill),
+              label: 'يوتيوب',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.menu_book),
+              label: 'البنك ($genCount)',
+            ),
+          ],
+        ),
       ),
     );
   }
