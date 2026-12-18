@@ -132,6 +132,7 @@ class DuoButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double verticalPadding;
   final double fontSize;
+  final int maxLines;
 
   const DuoButton({
     super.key,
@@ -143,6 +144,7 @@ class DuoButton extends StatelessWidget {
     this.onPressed,
     this.verticalPadding = 11,
     this.fontSize = 13,
+    this.maxLines = 1,
   });
 
   @override
@@ -156,7 +158,7 @@ class DuoButton extends StatelessWidget {
       onTap: onPressed,
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: 12,
+          horizontal: 10,
           vertical: verticalPadding,
         ),
         decoration: BoxDecoration(
@@ -185,13 +187,14 @@ class DuoButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: maxLines,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: fg,
                   fontWeight: FontWeight.bold,
                   fontSize: fontSize,
-                  letterSpacing: 0.3,
+                  letterSpacing: 0.2,
                 ),
               ),
             ),
@@ -655,7 +658,7 @@ class VocabItem {
   String displayForm;
   String type;
   String domain;
-  String grammarDetail; // Präposition+Kasus, Conjugation, Plural, Komparativ
+  String grammarDetail;
   String medicalLay;
   String level;
   String translationAr;
@@ -1112,6 +1115,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   MediaList _mediaList = [];
   ShadowList _shadows = [];
   Set<String> _importedPacks = {};
+  final Set<String> _sessionReviewedIds = {};
   String _searchQuery = '';
   String _medSearch = '';
   String _levelFilter = 'ALL';
@@ -1131,6 +1135,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   // Smart Study AI Groups (persisted)
   List<JsonMap> _aiSmartGroupsRaw = [];
   int _smartFilterTab = 0;
+  bool _smartHideMeanings = false;
 
   // Most Frequent Review ("مراجعة الأشيع")
   bool _freqBalancedByType = true;
@@ -1176,6 +1181,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   // Match Game State
   VocabList _matchPool = [];
+  VocabList _matchPoolAr = [];
   String? _pickedDeId;
   String? _pickedArId;
   Set<String> _matchedIds = {};
@@ -1189,6 +1195,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _aiOverlayEnabled = false;
   bool _aiOverlayHideAr = false;
   MediaSourceItem? _activeOverlayMedia;
+  String _currentWebUrl = '';
   String _liveAiDe = '';
   String _liveAiAr = '';
 
@@ -1198,7 +1205,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     caseSensitive: false,
   );
 
-  // Robust SPA-safe YouTube interceptor (works while playing, paused, or seeking)
   static const String _jsInterceptor = r'''
     (function() {
       if (window.__sysHookInstalled) {
@@ -1340,7 +1346,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ..sort((a, b) => a.path.compareTo(b.path));
       for (final f in files) {
         final content = await f.readAsString();
-        final report = _importPipePack(content, sourceName: f.uri.pathSegments.last);
+        final report =
+            _importPipePack(content, sourceName: f.uri.pathSegments.last);
         if (mounted && report.startsWith('✅')) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(report)),
@@ -1376,11 +1383,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Pipe format:
-  /// #PACK|001|Title
-  /// V|type|displayForm|level|domain|grammarDetail|translationAr|medicalLay|exampleDe|exampleAr|startMs|endMs
-  /// S|index|startMs|endMs|textDe|textAr
-  /// H|textDe|textAr|startMs|endMs
   String _importPipePack(String raw, {String sourceName = ''}) {
     final lines = raw.split(RegExp(r'\r?\n'));
     String packId = '';
@@ -1422,7 +1424,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             .replaceFirst(RegExp(r'^(der|die|das)\s+', caseSensitive: false), '')
             .split(RegExp(r'[,(]'))
             .first
-            .replaceAll('|', '')
+            .replaceAll(RegExp(r'[|·]'), '')
             .trim()
             .toLowerCase();
         if (lemma.isEmpty) continue;
@@ -1513,15 +1515,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (target != null) {
         target.cues = importedCues;
         _activeOverlayMedia = target;
-      } else if (_mediaList.isNotEmpty &&
-          (packTitle == sourceName || packTitle == 'حزمة مرقّمة')) {
-        _mediaList.first.cues = importedCues;
-        _activeOverlayMedia = _mediaList.first;
       } else {
         final newMedia = MediaSourceItem(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           title: packTitle,
-          url: '',
+          url: _currentWebUrl,
           srtText: importedCues
               .map((c) =>
                   '${c.index}\n${_formatSrtTime(c.startMs)} --> ${_formatSrtTime(c.endMs)}\n${c.text}')
@@ -1543,7 +1541,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _saveData();
     _prepareTrainingRound();
     setState(() {});
-    return '✅ تم استيراد الحزمة ${packId.isEmpty ? "" : "#$packId"}: +$addedV كلمة (تحديث تكرار: $updatedV) • +$addedS سطر ترجمة • +$addedH شادوينغ';
+    return '✅ تم استيراد الحزمة ${packId.isEmpty ? "" : "#$packId"}: +$addedV كلمة (تكرار: $updatedV) • +$addedS سطر • +$addedH شادوينغ';
   }
 
   // ==================== MULTI-AI ENGINE ====================
@@ -1611,6 +1609,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final req = await client.postUrl(Uri.https(host, path));
       req.headers.contentType = ContentType.json;
       req.headers.set('Authorization', 'Bearer $key');
+      req.headers.set('Accept', 'application/json');
+      req.headers.set(
+        'User-Agent',
+        'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+      );
       extraHeaders.forEach((k, v) => req.headers.set(k, v));
 
       final messages = <JsonMap>[];
@@ -1731,7 +1734,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           if (firstErr.isEmpty) firstErr = 'رد فارغ ($model)';
         } else {
           if (firstErr.isEmpty) {
-            firstErr = 'HTTP ${resp.statusCode} ($model): ${_shortErr(respBody)}';
+            firstErr =
+                'HTTP ${resp.statusCode} ($model): ${_shortErr(respBody)}';
           }
         }
       } catch (e) {
@@ -1994,14 +1998,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   VocabList _buildMostFrequentPool() {
     var base = _vocab
-        .where((v) => _filterMedicalOnly ? v.domain == 'medical' : true)
+        .where((v) =>
+            !_sessionReviewedIds.contains(v.id) &&
+            (_filterMedicalOnly ? v.domain == 'medical' : true))
         .toList();
     if (_trainingLevelFilter != 'ALL') {
       base = base.where((v) => v.level == _trainingLevelFilter).toList();
     }
     if (_freqUnmasteredOnly) {
-      final unmastered = base.where((v) => !v.isMastered).toList();
-      if (unmastered.isNotEmpty) base = unmastered;
+      base = base.where((v) => !v.isMastered).toList();
     }
 
     int cmpFreq(VocabItem a, VocabItem b) {
@@ -2016,7 +2021,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return base;
     }
 
-    // Balanced round-robin: top most frequent from EVERY word category
     final Map<String, VocabList> byType = {};
     for (final v in base) {
       byType.putIfAbsent(v.type, () => []).add(v);
@@ -2042,12 +2046,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return result;
   }
 
-  // ==================== SMART STUDY ENGINE ====================
+  // ==================== SMART STUDY ENGINE & INTERACTIVE QUIZ ====================
 
   String _extractVerbRoot(VocabItem v) {
     var clean = v.lemma.toLowerCase().trim();
     clean = clean.replaceFirst(RegExp(r'^sich\s+'), '');
-    clean = clean.replaceAll('|', '');
+    clean = clean.replaceAll(RegExp(r'[|·\-]'), '');
     clean = clean.split(RegExp(r'[\s,/]')).first;
     if (!clean.endsWith('en') &&
         !clean.endsWith('ern') &&
@@ -2138,6 +2142,235 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return groups;
   }
 
+  void _openSmartGroupQuiz(SmartGroup group) {
+    final questions = VocabList.from(group.items)..shuffle(_rng);
+    int qIdx = 0;
+    int score = 0;
+    String? picked;
+
+    List<String> buildOpts(VocabItem target) {
+      final correct = target.translationAr.isEmpty ? '—' : target.translationAr;
+      final groupOthers = group.items
+          .where((v) =>
+              v.id != target.id &&
+              v.translationAr.trim().isNotEmpty &&
+              v.translationAr != correct)
+          .map((v) => v.translationAr)
+          .toSet()
+          .toList();
+      final extra = _vocab
+          .where((v) =>
+              v.id != target.id &&
+              v.translationAr.trim().isNotEmpty &&
+              v.translationAr != correct &&
+              !groupOthers.contains(v.translationAr))
+          .map((v) => v.translationAr)
+          .toSet()
+          .toList()
+        ..shuffle(_rng);
+      final opts = [
+        correct,
+        ...groupOthers.take(3),
+        ...extra.take(max(0, 3 - groupOthers.length)),
+      ]..shuffle(_rng);
+      return opts;
+    }
+
+    List<String> curOpts = buildOpts(questions[0]);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: kBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final done = qIdx >= questions.length;
+          final current = done ? null : questions[qIdx];
+          final correct = current == null
+              ? ''
+              : (current.translationAr.isEmpty ? '—' : current.translationAr);
+
+          return SafeArea(
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '🎯 اختبار: ${group.title}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: kCyan,
+                            ),
+                          ),
+                        ),
+                        if (!done)
+                          Text(
+                            '${qIdx + 1} / ${questions.length}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: kGold,
+                            ),
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white54),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (done) ...[
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: kGreen, width: 1.5),
+                        ),
+                        child: Column(
+                          children: [
+                            const Text(
+                              '🎉 انتهى اختبار المجموعة!',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: kGreen,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'النتيجة: $score من ${questions.length}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: kGold,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      DuoButton(
+                        label: 'حفظ الإتقان وإغلاق (+${score * 8} XP)',
+                        color: kGreen,
+                        shadowColor: kGreenDark,
+                        onPressed: () {
+                          _masterSmartGroup(
+                            group,
+                            score == questions.length ? 2 : 1,
+                          );
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ] else if (current != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: kCard,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: kBorder, width: 1.5),
+                        ),
+                        child: Column(
+                          children: [
+                            _buildStyledGermanWord(current, fontSize: 21),
+                            if (current.grammarDetail.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                current.grammarDetail,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: kCyan,
+                                ),
+                              ),
+                            ],
+                            if (picked != null &&
+                                current.exampleDe.isNotEmpty) ...[
+                              const Divider(color: kBorder, height: 18),
+                              Text(
+                                current.exampleDe,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      for (final opt in curOpts) ...[
+                        DuoButton(
+                          label: opt,
+                          maxLines: 3,
+                          fontSize: 13,
+                          color: picked == null
+                              ? kCard
+                              : (opt == correct
+                                  ? kGreen
+                                  : (opt == picked ? kRed : kCard)),
+                          shadowColor: picked == null
+                              ? kBorder
+                              : (opt == correct
+                                  ? kGreenDark
+                                  : (opt == picked ? kRedDark : kBorder)),
+                          onPressed: picked != null
+                              ? null
+                              : () {
+                                  setModalState(() {
+                                    picked = opt;
+                                    if (opt == correct) score++;
+                                  });
+                                },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (picked != null) ...[
+                        const SizedBox(height: 4),
+                        DuoButton(
+                          label: qIdx + 1 < questions.length
+                              ? 'الكلمة التالية ←'
+                              : 'عرض النتيجة',
+                          color: kCyan,
+                          shadowColor: kCyanDark,
+                          textColor: Colors.black,
+                          onPressed: () {
+                            setModalState(() {
+                              qIdx++;
+                              picked = null;
+                              if (qIdx < questions.length) {
+                                curOpts = buildOpts(questions[qIdx]);
+                              }
+                            });
+                          },
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _generateAiSmartGroups() async {
     if (!_hasAnyApiKey) {
       _openApiSettingsDialog();
@@ -2208,7 +2441,15 @@ $sample''';
     final xpPerWord = rating == 0 ? 2 : (rating == 1 ? 5 : 8);
     setState(() {
       for (final item in group.items) {
-        item.reps = rating == 0 ? max(0, item.reps - 1) : item.reps + 1;
+        if (rating == 2) {
+          item.reps = max(3, item.reps + 2);
+          _sessionReviewedIds.add(item.id);
+        } else if (rating == 1) {
+          item.reps += 1;
+          _sessionReviewedIds.add(item.id);
+        } else {
+          item.reps = max(0, item.reps - 1);
+        }
         item.intervalDays = days;
         item.nextReviewMs =
             DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
@@ -2594,9 +2835,12 @@ $sample''';
   }
 
   void _syncAiOverlayForTime(String currentUrl, int ms) {
+    _currentWebUrl = currentUrl;
     if (!_aiOverlayEnabled) return;
-    MediaSourceItem? target = _activeOverlayMedia;
+
     final curVid = _extractVideoId(currentUrl);
+    MediaSourceItem? target;
+
     if (curVid.isNotEmpty) {
       for (final m in _mediaList) {
         if (_extractVideoId(m.url) == curVid) {
@@ -2605,21 +2849,33 @@ $sample''';
         }
       }
     }
+
+    if (target == null && _activeOverlayMedia != null) {
+      final activeVid = _extractVideoId(_activeOverlayMedia!.url);
+      if (activeVid.isEmpty || activeVid == curVid) {
+        target = _activeOverlayMedia;
+      }
+    }
+
     if (target == null) {
-      if (_liveAiDe != '⚠️ لا يوجد درس مطابق لهذا الفيديو بعد.') {
+      const msg =
+          '⚠️ هذا الفيديو غير مرتبط بدرس مترجم — اضغط «سحب السكربت» أو اربطه من الدروس.';
+      if (_liveAiDe != msg) {
         setState(() {
-          _liveAiDe = '⚠️ لا يوجد درس مطابق لهذا الفيديو بعد.';
+          _liveAiDe = msg;
           _liveAiAr = '';
         });
       }
       return;
     }
+
     final cues =
         target.cues.isNotEmpty ? target.cues : _parseTimedCues(target.srtText);
     if (cues.isEmpty) {
-      if (_liveAiDe != '⚠️ الدرس الحالي لا يحتوي أسطر موقّتة.') {
+      const msg = '⚠️ الدرس الحالي لا يحتوي أسطر موقّتة.';
+      if (_liveAiDe != msg) {
         setState(() {
-          _liveAiDe = '⚠️ الدرس الحالي لا يحتوي أسطر موقّتة.';
+          _liveAiDe = msg;
           _liveAiAr = '';
         });
       }
@@ -2628,38 +2884,45 @@ $sample''';
 
     TimedCue? hit;
     for (final c in cues) {
-      if (ms >= c.startMs && ms <= c.endMs) {
+      if (ms >= (c.startMs - 300) && ms <= (c.endMs + 400)) {
         hit = c;
         break;
       }
     }
-    final String newDe;
-    final String newAr;
+
     if (hit != null) {
-      newDe = hit.text;
-      newAr = hit.textAr.isNotEmpty
+      final newDe = hit.text;
+      final newAr = hit.textAr.isNotEmpty
           ? hit.textAr
           : (target.hasAiTranslation
               ? ''
-              : 'ℹ️ لم تُضف ترجمة عربية (S|) لهذا الدرس بعد');
-    } else {
-      newDe = '⏱️ ${(ms / 1000).toStringAsFixed(1)}s — بانتظار الجملة التالية...';
-      newAr = '';
-    }
-    if (newDe != _liveAiDe || newAr != _liveAiAr) {
+              : 'ℹ️ الدرس بلا ترجمة عربية بعد (استورد ملف S| أو ترجمه بـ AI)');
+      if (newDe != _liveAiDe || newAr != _liveAiAr) {
+        setState(() {
+          _activeOverlayMedia = target;
+          _liveAiDe = newDe;
+          _liveAiAr = newAr;
+        });
+      }
+    } else if (_liveAiDe.isEmpty || _liveAiDe.startsWith('⚠️')) {
       setState(() {
         _activeOverlayMedia = target;
-        _liveAiDe = newDe;
-        _liveAiAr = newAr;
+        _liveAiDe = '⏱️ ${(ms / 1000).toStringAsFixed(1)}s — بانتظار الجملة...';
+        _liveAiAr = '';
       });
     }
   }
 
   void _openLessonInYoutubeWithAi(MediaSourceItem media) {
     if (media.url.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('⚠️ لا يوجد رابط يوتيوب محفوظ لهذا الدرس.')),
-      );
+      setState(() {
+        _activeOverlayMedia = media;
+        _aiOverlayEnabled = true;
+        _liveAiDe = '▶️ تم ربط «${media.title}» — شغّل الفيديو في يوتيوب الآن';
+        _liveAiAr = '';
+        _mediaSubTab = 0;
+        _ensureWebViewInit();
+      });
       return;
     }
     setState(() {
@@ -2761,7 +3024,8 @@ $sample''';
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('✅ تم سحب السكربت! يمكنك نسخه أو ترجمته أو تحليله.'),
+          content: Text(
+              '✅ تم سحب السكربت! يمكنك نسخه أو ترجمته أو استيراد حزمته.'),
         ),
       );
     } catch (_) {
@@ -3322,17 +3586,28 @@ $sample''';
   }
 
   Future<void> _translateScriptViaAi(MediaSourceItem media) async {
-    if (!_hasAnyApiKey) {
-      _openApiSettingsDialog();
-      return;
-    }
     final cues =
         media.cues.isNotEmpty ? media.cues : _parseTimedCues(media.srtText);
     if (cues.isEmpty) return;
 
+    final untranslated = cues.where((c) => c.textAr.trim().isEmpty).length;
+    if (untranslated == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ جميع أسطر هذا الدرس مترجمة بالكامل بالفعل!'),
+        ),
+      );
+      return;
+    }
+
+    if (!_hasAnyApiKey) {
+      _openApiSettingsDialog();
+      return;
+    }
+
     setState(() {
       _apiBusy = true;
-      _apiProgressText = '🤖 ترجمة السكربت مع حفظ تلقائي لكل دفعة...';
+      _apiProgressText = '🤖 ترجمة $untranslated سطر مع حفظ تلقائي...';
     });
 
     const int batchSize = 25;
@@ -3376,10 +3651,11 @@ $sliceText''';
               translatedCount++;
             }
           }
-          // Checkpoint save after every batch
           media.cues = cues;
           await LocalStore.saveMedia(_mediaList);
-        } catch (_) {}
+        } catch (_) {
+          lastErr = 'رد JSON غير صالح';
+        }
       } else {
         lastErr = res.error;
         if (lastErr.contains('429')) {
@@ -3400,7 +3676,7 @@ $sliceText''';
           content: Text(
             translatedCount > 0
                 ? '✅ تم ترجمة وحفظ $translatedCount سطر ثنائياً!'
-                : '⚠️ فشلت الترجمة: $lastErr',
+                : '⚠️ فشلت الترجمة: ${lastErr.isEmpty ? "تحقق من اتصال الـ API" : lastErr}',
           ),
         ),
       );
@@ -3598,7 +3874,8 @@ $sliceText''';
                       controller: deCtrl,
                       textDirection: TextDirection.ltr,
                       decoration: const InputDecoration(
-                        labelText: 'الكلمة + الأداة والجمع (مثال: das Problem, -e)',
+                        labelText:
+                            'الكلمة + الأداة والجمع (مثال: das Problem, -e)',
                         filled: true,
                         fillColor: kBg,
                       ),
@@ -3727,6 +4004,7 @@ $sliceText''';
                                 )
                                 .split(RegExp(r'[,(]'))
                                 .first
+                                .replaceAll(RegExp(r'[|·]'), '')
                                 .toLowerCase()
                                 .trim();
                             editTarget.grammarDetail = gramCtrl.text.trim();
@@ -3754,6 +4032,7 @@ $sliceText''';
                                     )
                                     .split(RegExp(r'[,(]'))
                                     .first
+                                    .replaceAll(RegExp(r'[|·]'), '')
                                     .toLowerCase()
                                     .trim(),
                                 displayForm: de,
@@ -3811,7 +4090,12 @@ $sliceText''';
     if (_trainingLevelFilter != 'ALL') {
       list = list.where((v) => v.level == _trainingLevelFilter).toList();
     }
-    if (_dueOnlyTraining) list = list.where((v) => v.isDue).toList();
+    if (_trainingMode == 0) {
+      list = list.where((v) => !_sessionReviewedIds.contains(v.id)).toList();
+      if (_dueOnlyTraining) list = list.where((v) => v.isDue).toList();
+    } else if (_dueOnlyTraining) {
+      list = list.where((v) => v.isDue).toList();
+    }
     if (_trainingMode == 2) {
       list = list.where((v) => v.article != null).toList();
     } else if (_trainingMode == 3) {
@@ -3825,12 +4109,15 @@ $sliceText''';
     if (pool.isEmpty) {
       _quizOptions = [];
       _matchPool = [];
+      _matchPoolAr = [];
       _pickedDeId = null;
       _pickedArId = null;
       _matchedIds = {};
       _wrongPairNote = null;
       return;
     }
+    if (_cardIndex >= pool.length) _cardIndex = 0;
+
     if (_trainingMode == 1) {
       final current = pool[_cardIndex % pool.length];
       final correct =
@@ -3849,6 +4136,7 @@ $sliceText''';
     } else if (_trainingMode == 3) {
       final copy = VocabList.from(pool)..shuffle(_rng);
       _matchPool = copy.take(min(4, copy.length)).toList();
+      _matchPoolAr = VocabList.from(_matchPool)..shuffle(_rng);
       _pickedDeId = null;
       _pickedArId = null;
       _matchedIds = {};
@@ -3859,31 +4147,47 @@ $sliceText''';
   void _rateCard(VocabItem item, int rating) {
     int nextDays;
     int xpGain;
+    bool removedFromPool = false;
+
     if (rating == 0) {
       item.reps = max(0, item.reps - 1);
-      nextDays = 1;
+      item.intervalDays = 0;
+      item.nextReviewMs = 0;
       xpGain = 2;
-      _setBotReaction('oops', 'لا بأس! ستعود قريباً لتثبت تماماً (+2 XP)');
+      _setBotReaction('oops', 'لا بأس! ستعود لاحقاً لتثبت تماماً (+2 XP)');
     } else if (rating == 1) {
       item.reps += 1;
       nextDays = item.reps == 1 ? 1 : (item.reps == 2 ? 3 : 6);
+      item.intervalDays = nextDays;
+      item.nextReviewMs =
+          DateTime.now().add(Duration(days: nextDays)).millisecondsSinceEpoch;
+      _sessionReviewedIds.add(item.id);
+      removedFromPool = true;
       xpGain = 5;
-      _setBotReaction('happy', 'ممتاز! تقدم ثابت نحو B2 (+5 XP)');
+      _setBotReaction('happy', 'ممتاز! تم جدولتها بعد $nextDays أيام (+5 XP)');
     } else {
-      item.reps += 2;
-      nextDays = item.intervalDays <= 0 ? 4 : item.intervalDays * 2;
+      item.reps = max(3, item.reps + 2);
+      nextDays = max(7, item.intervalDays * 2);
+      item.intervalDays = nextDays;
+      item.nextReviewMs =
+          DateTime.now().add(Duration(days: nextDays)).millisecondsSinceEpoch;
+      _sessionReviewedIds.add(item.id);
+      removedFromPool = true;
       xpGain = 10;
-      _setBotReaction('happy', 'إتقان فوري! (+10 XP)');
+      _setBotReaction('happy', 'إتقان كامل! لن تتكرر الآن (+10 XP)');
     }
-    item.intervalDays = nextDays;
-    item.nextReviewMs =
-        DateTime.now().add(Duration(days: nextDays)).millisecondsSinceEpoch;
+
     _addXp(xpGain);
     _saveData();
     setState(() {
       _showAnswer = false;
       _selectedAnswer = null;
-      _cardIndex++;
+      if (!removedFromPool) {
+        _cardIndex++;
+      } else {
+        final newLen = _trainingPool.length;
+        if (newLen == 0 || _cardIndex >= newLen) _cardIndex = 0;
+      }
     });
     _prepareTrainingRound();
   }
@@ -4163,7 +4467,8 @@ $sliceText''';
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, color: Colors.white70),
+                            icon:
+                                const Icon(Icons.close, color: Colors.white70),
                             onPressed: () {
                               _stopAudio();
                               Navigator.pop(ctx);
@@ -4325,9 +4630,8 @@ $sliceText''';
                               final isCurrent = idx == activeIdx;
                               return ListTile(
                                 dense: true,
-                                tileColor: isCurrent
-                                    ? kCyan.withAlpha(25)
-                                    : null,
+                                tileColor:
+                                    isCurrent ? kCyan.withAlpha(25) : null,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -4717,8 +5021,9 @@ $sliceText''';
                 ),
                 Expanded(
                   child: DuoButton(
-                    label:
-                        _aiOverlayEnabled ? 'ترجمة AI: ON' : 'ترجمة AI فوق الفيديو',
+                    label: _aiOverlayEnabled
+                        ? 'ترجمة AI: ON'
+                        : 'ترجمة AI فوق الفيديو',
                     icon: Icons.subtitles,
                     color: _aiOverlayEnabled ? kPurple : kCard,
                     shadowColor: _aiOverlayEnabled ? kPurpleDark : kBorder,
@@ -4771,6 +5076,13 @@ $sliceText''';
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_activeOverlayMedia != null)
+                    Text(
+                      '🎬 ${_activeOverlayMedia!.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, color: kCyan),
+                    ),
                   Row(
                     children: [
                       Expanded(
@@ -4779,10 +5091,11 @@ $sliceText''';
                           child: Wrap(
                             spacing: 4,
                             runSpacing: 2,
-                            children:
-                                (_liveAiDe.isEmpty ? 'جاري الانتظار...' : _liveAiDe)
-                                    .split(RegExp(r'\s+'))
-                                    .map((w) {
+                            children: (_liveAiDe.isEmpty
+                                    ? 'جاري الانتظار...'
+                                    : _liveAiDe)
+                                .split(RegExp(r'\s+'))
+                                .map((w) {
                               final clean = w.replaceAll(
                                 RegExp(
                                   r'^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$',
@@ -4967,21 +5280,19 @@ $sliceText''';
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                if (m.url.isNotEmpty) ...[
-                                  Expanded(
-                                    child: DuoButton(
-                                      label: 'مشاهدة بترجمة AI 🎬',
-                                      color: kGold,
-                                      shadowColor: kGoldDark,
-                                      textColor: Colors.black,
-                                      verticalPadding: 9,
-                                      fontSize: 11,
-                                      onPressed: () =>
-                                          _openLessonInYoutubeWithAi(m),
-                                    ),
+                                Expanded(
+                                  child: DuoButton(
+                                    label: 'مشاهدة بترجمة AI 🎬',
+                                    color: kGold,
+                                    shadowColor: kGoldDark,
+                                    textColor: Colors.black,
+                                    verticalPadding: 9,
+                                    fontSize: 11,
+                                    onPressed: () =>
+                                        _openLessonInYoutubeWithAi(m),
                                   ),
-                                  const SizedBox(width: 6),
-                                ],
+                                ),
+                                const SizedBox(width: 6),
                                 Expanded(
                                   child: DuoButton(
                                     label: 'قارئ السكربت 🎧',
@@ -5018,7 +5329,7 @@ $sliceText''';
     setState(() {
       _filterMedicalOnly = medical;
       _trainingLevelFilter = level;
-      _dueOnlyTraining = false;
+      _dueOnlyTraining = true;
       _cardIndex = 0;
       _showAnswer = false;
       _selectedAnswer = null;
@@ -5319,16 +5630,28 @@ $sliceText''';
           ],
         ),
         const SizedBox(height: 8),
-        DuoButton(
-          label: _apiBusy
-              ? 'جاري التجميع الذكي...'
-              : '✨ تجميع بنكك في مجموعات مترادفات عبر AI',
-          icon: Icons.auto_awesome,
-          color: kPurple,
-          shadowColor: kPurpleDark,
-          verticalPadding: 9,
-          fontSize: 11.5,
-          onPressed: _apiBusy ? null : _generateAiSmartGroups,
+        Row(
+          children: [
+            Expanded(
+              child: DuoButton(
+                label: _apiBusy ? 'جاري التجميع...' : '✨ تجميع عبر AI',
+                icon: Icons.auto_awesome,
+                color: kPurple,
+                shadowColor: kPurpleDark,
+                verticalPadding: 8,
+                fontSize: 11,
+                onPressed: _apiBusy ? null : _generateAiSmartGroups,
+              ),
+            ),
+            const SizedBox(width: 6),
+            FilterChip(
+              showCheckmark: false,
+              label:
+                  Text(_smartHideMeanings ? 'إظهار المعاني' : 'إخفاء المعاني'),
+              selected: _smartHideMeanings,
+              onSelected: (v) => setState(() => _smartHideMeanings = v),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Expanded(
@@ -5375,7 +5698,7 @@ $sliceText''';
                               color: Colors.white60,
                             ),
                           ),
-                          const Divider(color: kBorder, height: 16),
+                          const Divider(color: kBorder, height: 14),
                           for (final item in g.items)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 6),
@@ -5395,12 +5718,16 @@ $sliceText''';
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      item.translationAr.isEmpty
-                                          ? '—'
-                                          : item.translationAr,
-                                      style: const TextStyle(
+                                      _smartHideMeanings
+                                          ? '•••••• (اختبر نفسك)'
+                                          : (item.translationAr.isEmpty
+                                              ? '—'
+                                              : item.translationAr),
+                                      style: TextStyle(
                                         fontSize: 12.5,
-                                        color: kGold,
+                                        color: _smartHideMeanings
+                                            ? Colors.white30
+                                            : kGold,
                                       ),
                                     ),
                                   ),
@@ -5408,42 +5735,13 @@ $sliceText''';
                               ),
                             ),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: DuoButton(
-                                  label: 'صعب',
-                                  color: kRed,
-                                  shadowColor: kRedDark,
-                                  verticalPadding: 7,
-                                  fontSize: 11,
-                                  onPressed: () => _masterSmartGroup(g, 0),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: DuoButton(
-                                  label: 'جيد',
-                                  color: kCyan,
-                                  shadowColor: kCyanDark,
-                                  textColor: Colors.black,
-                                  verticalPadding: 7,
-                                  fontSize: 11,
-                                  onPressed: () => _masterSmartGroup(g, 1),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: DuoButton(
-                                  label: 'أتممت المجموعة ✅',
-                                  color: kGreen,
-                                  shadowColor: kGreenDark,
-                                  verticalPadding: 7,
-                                  fontSize: 11,
-                                  onPressed: () => _masterSmartGroup(g, 2),
-                                ),
-                              ),
-                            ],
+                          DuoButton(
+                            label: '🎯 ابدأ الاختبار التفاعلي لهذه المجموعة',
+                            color: kGreen,
+                            shadowColor: kGreenDark,
+                            verticalPadding: 9,
+                            fontSize: 12,
+                            onPressed: () => _openSmartGroupQuiz(g),
                           ),
                         ],
                       ),
@@ -5458,7 +5756,7 @@ $sliceText''';
   Widget _buildTrainingTab() {
     final pool = _trainingPool;
     final progress =
-        pool.isEmpty ? 0.0 : ((_cardIndex % pool.length) + 1) / pool.length;
+        pool.isEmpty ? 1.0 : ((_cardIndex % pool.length) + 1) / pool.length;
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -5524,1060 +5822,4 @@ $sliceText''';
                   showCheckmark: false,
                   label: const Text('غير المتقنة أولاً'),
                   selected: _freqUnmasteredOnly,
-                  onSelected: (v) => setState(() {
-                    _freqUnmasteredOnly = v;
-                    _cardIndex = 0;
-                  }),
-                ),
-              ],
-            ),
-          ],
-          if (_trainingMode != 4 && _trainingMode != 5) ...[
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  FilterChip(
-                    showCheckmark: false,
-                    label: const Text('طبي فقط 🩺'),
-                    selected: _filterMedicalOnly,
-                    onSelected: (v) {
-                      setState(() {
-                        _filterMedicalOnly = v;
-                        _cardIndex = 0;
-                        _showAnswer = false;
-                        _selectedAnswer = null;
-                      });
-                      _prepareTrainingRound();
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  FilterChip(
-                    showCheckmark: false,
-                    label: const Text('المستحق ⏰'),
-                    selected: _dueOnlyTraining,
-                    onSelected: (v) {
-                      setState(() {
-                        _dueOnlyTraining = v;
-                        _cardIndex = 0;
-                        _showAnswer = false;
-                        _selectedAnswer = null;
-                      });
-                      _prepareTrainingRound();
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
-                    ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(lvl == 'ALL' ? 'الكل' : lvl),
-                      selected: _trainingLevelFilter == lvl,
-                      onSelected: (_) {
-                        setState(() {
-                          _trainingLevelFilter = lvl;
-                          _cardIndex = 0;
-                          _showAnswer = false;
-                          _selectedAnswer = null;
-                        });
-                        _prepareTrainingRound();
-                      },
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: kCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kBorder),
-            ),
-            child: Row(
-              children: [
-                SystemBotWidget(mood: _botMood, size: 34),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _botMessage,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: _trainingMode == 4
-                ? _buildSmartStudyView()
-                : (pool.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'لا توجد كلمات مطابقة لخيارات التدريب الحالية.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white60),
-                        ),
-                      )
-                    : (_trainingMode == 0 || _trainingMode == 5)
-                        ? _buildSrsCard(
-                            pool[_cardIndex % pool.length],
-                            showFreqBadge: _trainingMode == 5,
-                          )
-                        : _trainingMode == 1
-                            ? _buildQuizCard(pool[_cardIndex % pool.length])
-                            : _trainingMode == 2
-                                ? _buildArticleCard(
-                                    pool[_cardIndex % pool.length],
-                                  )
-                                : _buildMatchCard()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSrsCard(VocabItem item, {bool showFreqBadge = false}) {
-    final isPlaying = _playingKey == 'srs_${item.id}';
-    return Column(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: GestureDetector(
-              onTap: () => setState(() => _showAnswer = !_showAnswer),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: kCard,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: showFreqBadge ? kGold : kBorder,
-                    width: 2,
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: kBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${item.level} • ${item.type}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: kCyan,
-                              ),
-                            ),
-                          ),
-                          if (showFreqBadge || item.occurrences > 1)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: kGold.withAlpha(35),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: kGold, width: 1),
-                              ),
-                              child: Text(
-                                '🔥 تكرار ×${item.occurrences}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: kGold,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _buildStyledGermanWord(item, fontSize: 22),
-                      if (item.grammarDetail.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          item.grammarDetail,
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: kCyan,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      if (_showAnswer) ...[
-                        const SizedBox(height: 14),
-                        const Divider(color: kBorder),
-                        const SizedBox(height: 8),
-                        Text(
-                          item.translationAr.isEmpty ? '—' : item.translationAr,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: kGold,
-                          ),
-                        ),
-                        if (item.medicalLay.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            '🩺 ↔ ${item.medicalLay}',
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: kPurple,
-                            ),
-                          ),
-                        ],
-                        if (item.exampleDe.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: kBg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  item.exampleDe,
-                                  textDirection: TextDirection.ltr,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                if (item.exampleAr.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item.exampleAr,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              if (item.hasAudio) ...[
-                                Expanded(
-                                  child: DuoButton(
-                                    label: isPlaying ? 'إيقاف' : 'صوت أصلي',
-                                    icon: isPlaying
-                                        ? Icons.stop
-                                        : Icons.volume_up,
-                                    color: isPlaying ? kRed : kGreen,
-                                    shadowColor:
-                                        isPlaying ? kRedDark : kGreenDark,
-                                    verticalPadding: 8,
-                                    fontSize: 11.5,
-                                    onPressed: () => _playAudioSegment(
-                                      keyId: 'srs_${item.id}',
-                                      path: item.audioPath,
-                                      startMs: item.audioStartMs,
-                                      endMs: item.audioEndMs,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: DuoButton(
-                                  label: '⭐ للشادوينغ',
-                                  icon: Icons.bookmark_add,
-                                  color: kGold,
-                                  shadowColor: kGoldDark,
-                                  textColor: Colors.black,
-                                  verticalPadding: 8,
-                                  fontSize: 11.5,
-                                  onPressed: () =>
-                                      _saveVocabExampleAsShadow(item),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ] else ...[
-                        const SizedBox(height: 28),
-                        const Text(
-                          'اضغط لإظهار المعنى',
-                          style: TextStyle(fontSize: 12, color: Colors.white38),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (_showAnswer)
-          Row(
-            children: [
-              Expanded(
-                child: DuoButton(
-                  label: 'صعب',
-                  color: kRed,
-                  shadowColor: kRedDark,
-                  onPressed: () => _rateCard(item, 0),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: DuoButton(
-                  label: 'جيد',
-                  color: kCyan,
-                  shadowColor: kCyanDark,
-                  textColor: Colors.black,
-                  onPressed: () => _rateCard(item, 1),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: DuoButton(
-                  label: 'متقَن',
-                  color: kGreen,
-                  shadowColor: kGreenDark,
-                  onPressed: () => _rateCard(item, 2),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildQuizCard(VocabItem item) {
-    final correct = item.translationAr.isEmpty ? '—' : item.translationAr;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: kCard,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: kBorder, width: 2),
-            ),
-            child: _buildStyledGermanWord(item, fontSize: 20),
-          ),
-          const SizedBox(height: 12),
-          for (final opt in _quizOptions) ...[
-            DuoButton(
-              label: opt,
-              color: _selectedAnswer == null
-                  ? kCard
-                  : (opt == correct
-                      ? kGreen
-                      : (opt == _selectedAnswer ? kRed : kCard)),
-              shadowColor: _selectedAnswer == null
-                  ? kBorder
-                  : (opt == correct
-                      ? kGreenDark
-                      : (opt == _selectedAnswer ? kRedDark : kBorder)),
-              onPressed: _selectedAnswer != null
-                  ? null
-                  : () {
-                      setState(() => _selectedAnswer = opt);
-                      if (opt == correct) {
-                        _addXp(5);
-                        _setBotReaction('happy', 'إجابة صحيحة! (+5 XP)');
-                      } else {
-                        _setBotReaction('oops', 'الإجابة الصحيحة: $correct');
-                      }
-                    },
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (_selectedAnswer != null) ...[
-            const SizedBox(height: 6),
-            DuoButton(
-              label: 'الكلمة التالية',
-              icon: Icons.arrow_back,
-              color: kCyan,
-              shadowColor: kCyanDark,
-              textColor: Colors.black,
-              onPressed: () {
-                setState(() {
-                  _selectedAnswer = null;
-                  _cardIndex++;
-                });
-                _prepareTrainingRound();
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildArticleCard(VocabItem item) {
-    final correct = item.article ?? '';
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: kCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: kBorder, width: 2),
-          ),
-          child: Column(
-            children: [
-              Text(
-                item.nounWithoutArticle,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.translationAr,
-                style: const TextStyle(fontSize: 15, color: kGold),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            {'a': 'der', 'c': kCyan, 's': kCyanDark},
-            {'a': 'die', 'c': kPink, 's': kRedDark},
-            {'a': 'das', 'c': kGreen, 's': kGreenDark},
-          ].map((entry) {
-            final art = entry['a'] as String;
-            Color bg = kCard;
-            Color sh = kBorder;
-            if (_selectedAnswer != null) {
-              if (art == correct) {
-                bg = entry['c'] as Color;
-                sh = entry['s'] as Color;
-              } else if (art == _selectedAnswer) {
-                bg = kRed;
-                sh = kRedDark;
-              }
-            }
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: DuoButton(
-                  label: art,
-                  color: bg,
-                  shadowColor: sh,
-                  fontSize: 16,
-                  verticalPadding: 12,
-                  onPressed: _selectedAnswer != null
-                      ? null
-                      : () {
-                          setState(() => _selectedAnswer = art);
-                          if (art == correct) {
-                            _addXp(5);
-                            _setBotReaction('happy', 'أداة صحيحة! (+5 XP)');
-                          } else {
-                            _setBotReaction(
-                              'oops',
-                              'الأداة الصحيحة هي: $correct',
-                            );
-                          }
-                        },
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 12),
-        if (_selectedAnswer != null)
-          DuoButton(
-            label: 'الاسم التالي',
-            color: kCyan,
-            shadowColor: kCyanDark,
-            textColor: Colors.black,
-            onPressed: () {
-              setState(() {
-                _selectedAnswer = null;
-                _cardIndex++;
-              });
-            },
-          ),
-      ],
-    );
-  }
-
-  Widget _buildMatchCard() {
-    if (_matchPool.isEmpty) {
-      return const Center(child: Text('أضف كلمات لها ترجمة لبدء التوصيل'));
-    }
-    final allDone = _matchedIds.length == _matchPool.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_wrongPairNote != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              _wrongPairNote!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: kRed, fontSize: 12),
-            ),
-          ),
-        Expanded(
-          child: Row(
-            children: [
-              Expanded(
-                child: ListView(
-                  children: _matchPool.map((v) {
-                    final done = _matchedIds.contains(v.id);
-                    final picked = _pickedDeId == v.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: DuoButton(
-                        label: v.displayForm,
-                        color: done
-                            ? kGreen.withAlpha(50)
-                            : (picked ? kCyan : kCard),
-                        shadowColor:
-                            done ? kBg : (picked ? kCyanDark : kBorder),
-                        textColor: picked ? Colors.black : Colors.white,
-                        onPressed: done
-                            ? null
-                            : () {
-                                setState(() {
-                                  _pickedDeId = v.id;
-                                  _wrongPairNote = null;
-                                });
-                                _evaluateMatchSelection();
-                              },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ListView(
-                  children: _matchPool.map((v) {
-                    final done = _matchedIds.contains(v.id);
-                    final picked = _pickedArId == v.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: DuoButton(
-                        label: v.translationAr,
-                        color: done
-                            ? kGreen.withAlpha(50)
-                            : (picked ? kGold : kCard),
-                        shadowColor:
-                            done ? kBg : (picked ? kGoldDark : kBorder),
-                        textColor: picked ? Colors.black : Colors.white,
-                        onPressed: done
-                            ? null
-                            : () {
-                                setState(() {
-                                  _pickedArId = v.id;
-                                  _wrongPairNote = null;
-                                });
-                                _evaluateMatchSelection();
-                              },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (allDone)
-          DuoButton(
-            label: '🎉 أحسنت! جولة جديدة',
-            color: kGreen,
-            shadowColor: kGreenDark,
-            onPressed: () => setState(() => _prepareTrainingRound()),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildVocabList({required bool medicalOnly}) {
-    final q = (medicalOnly ? _medSearch : _searchQuery).toLowerCase();
-    final filtered = _vocab.where((v) {
-      final domOk =
-          medicalOnly ? v.domain == 'medical' : v.domain != 'medical';
-      final lvlOk = _levelFilter == 'ALL' || v.level == _levelFilter;
-      final typeOk = _typeFilter == 'ALL' || v.type == _typeFilter;
-      final dueOk = !_dueOnlyFilter || v.isDue;
-      final qOk = q.isEmpty ||
-          v.displayForm.toLowerCase().contains(q) ||
-          v.translationAr.toLowerCase().contains(q) ||
-          v.grammarDetail.toLowerCase().contains(q);
-      return domOk && lvlOk && typeOk && dueOk && qOk;
-    }).toList();
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  onChanged: (val) => setState(
-                    () => medicalOnly ? _medSearch = val : _searchQuery = val,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: medicalOnly
-                        ? 'بحث في المصطلحات الطبية FSP...'
-                        : 'بحث في البنك العام...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    filled: true,
-                    fillColor: kCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FloatingActionButton.small(
-                backgroundColor: medicalOnly ? kPurple : kCyan,
-                foregroundColor: Colors.black,
-                onPressed: () => _openImportDialog(defaultMedical: medicalOnly),
-                child: const Icon(Icons.add),
-              ),
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              FilterChip(
-                showCheckmark: false,
-                label: const Text('للمراجعة ⏰'),
-                selected: _dueOnlyFilter,
-                onSelected: (v) => setState(() => _dueOnlyFilter = v),
-              ),
-              const SizedBox(width: 6),
-              for (final lvl in ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1']) ...[
-                ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(lvl == 'ALL' ? 'الكل' : lvl),
-                  selected: _levelFilter == lvl,
-                  onSelected: (_) => setState(() => _levelFilter = lvl),
-                ),
-                const SizedBox(width: 6),
-              ],
-              for (final tp in ['ALL', ...kWordTypes]) ...[
-                ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(tp == 'ALL' ? 'كل التصنيفات' : tp),
-                  selected: _typeFilter == tp,
-                  onSelected: (_) => setState(() => _typeFilter = tp),
-                ),
-                const SizedBox(width: 6),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Expanded(
-          child: filtered.isEmpty
-              ? Center(
-                  child: Text(
-                    medicalOnly
-                        ? '🩺 لا توجد مصطلحات طبية مطابقة'
-                        : '📚 لا توجد كلمات مطابقة',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white54),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) {
-                    final v = filtered[i];
-                    final isPlaying = _playingKey == 'voc_${v.id}';
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: kCard,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color:
-                              medicalOnly ? kPurple.withAlpha(80) : kBorder,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: kBg,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '${v.level} • ${v.type}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: kCyan,
-                                  ),
-                                ),
-                              ),
-                              if (v.isDue) ...[
-                                const SizedBox(width: 6),
-                                const Text(
-                                  '⏰ مستحق',
-                                  style: TextStyle(fontSize: 10, color: kGold),
-                                ),
-                              ],
-                              const Spacer(),
-                              Text(
-                                '🔥 ×${v.occurrences}',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: kGold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: _buildStyledGermanWord(v, fontSize: 16),
-                          ),
-                          if (v.grammarDetail.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                v.grammarDetail,
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: kCyan,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 3),
-                          Text(
-                            v.translationAr.isEmpty ? '—' : v.translationAr,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: kGold,
-                            ),
-                          ),
-                          if (v.medicalLay.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '🩺 ↔ ${v.medicalLay}',
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: kPurple,
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (v.exampleDe.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: kBg,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          v.exampleDe,
-                                          textDirection: TextDirection.ltr,
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            color: Colors.white70,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 32,
-                                          minHeight: 32,
-                                        ),
-                                        padding: EdgeInsets.zero,
-                                        icon: const Icon(
-                                          Icons.bookmark_add_outlined,
-                                          color: kGold,
-                                          size: 18,
-                                        ),
-                                        onPressed: () =>
-                                            _saveVocabExampleAsShadow(v),
-                                      ),
-                                      if (v.hasAudio)
-                                        Container(
-                                          margin:
-                                              const EdgeInsets.only(right: 4),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: isPlaying ? kRed : kGreen,
-                                          ),
-                                          child: IconButton(
-                                            constraints: const BoxConstraints(
-                                              minWidth: 32,
-                                              minHeight: 32,
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                            icon: Icon(
-                                              isPlaying
-                                                  ? Icons.stop
-                                                  : Icons.volume_up,
-                                              color: Colors.white,
-                                              size: 17,
-                                            ),
-                                            onPressed: () => _playAudioSegment(
-                                              keyId: 'voc_${v.id}',
-                                              path: v.audioPath,
-                                              startMs: v.audioStartMs,
-                                              endMs: v.audioEndMs,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  if (v.exampleAr.isNotEmpty) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      v.exampleAr,
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        color: Colors.white54,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 17, color: kRed),
-                                    onPressed: () => _deleteItem(v),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 17, color: kCyan),
-                                    onPressed: () =>
-                                        _openImportDialog(editTarget: v),
-                                  ),
-                                ],
-                              ),
-                              TextButton(
-                                onPressed: () => _toggleDomain(v),
-                                child: Text(
-                                  medicalOnly ? '📚 نقل للعام' : '🩺 نقل للطبي',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: kCyan,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final genCount = _vocab.where((v) => v.domain != 'medical').length;
-    final medCount = _vocab.where((v) => v.domain == 'medical').length;
-
-    final pages = [
-      _buildMapTab(),
-      _buildTrainingTab(),
-      _buildElenaTab(),
-      _buildMediaTab(),
-      _buildVocabList(medicalOnly: true),
-      _buildVocabList(medicalOnly: false),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: kBg,
-        elevation: 0,
-        title: Text(
-          _storageOk ? 'ARISE • THE SYSTEM DE' : 'ARISE • وضع الذاكرة',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w900,
-            color: kCyan,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'إعدادات Multi-AI',
-            icon: Icon(
-              Icons.settings,
-              color: _hasAnyApiKey ? kGreen : Colors.white70,
-            ),
-            onPressed: _openApiSettingsDialog,
-          ),
-          IconButton(
-            tooltip: 'استيراد ملف مرقّم / نسخ احتياطي',
-            icon: const Icon(Icons.folder_open, color: kGold),
-            onPressed: _openBackupSheet,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (_apiProgressText.isNotEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              color: const Color(0xFF150A21),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: kCyan,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _apiProgressText,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(child: pages[_tabIndex]),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: kBorder, width: 1.2)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _tabIndex,
-          onTap: (i) {
-            setState(() {
-              _tabIndex = i;
-              if (i == 1) {
-                _showAnswer = false;
-                _selectedAnswer = null;
-                _prepareTrainingRound();
-              } else if (i == 3 && _mediaSubTab == 0) {
-                _ensureWebViewInit();
-              }
-            });
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: kBg,
-          selectedItemColor: kCyan,
-          unselectedItemColor: Colors.white54,
-          selectedFontSize: 10,
-          unselectedFontSize: 9.5,
-          items: [
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.account_tree),
-              label: 'الشجرة',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.sports_esports),
-              label: 'تدريب',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.forum),
-              label: 'Elena',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.play_circle_fill),
-              label: 'يوتيوب',
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.medical_services),
-              label: 'طبي ($medCount)',
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.menu_book),
-              label: 'العام ($genCount)',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+                  onSelected
