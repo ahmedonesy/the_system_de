@@ -96,6 +96,7 @@ jobs:
                           if (call.method == "downloadAudio") {
                               val url = call.argument<String>("url") ?: ""
                               val outPath = call.argument<String>("outPath") ?: ""
+                              val cookiesPath = call.argument<String>("cookiesPath") ?: ""
                               if (url.isEmpty() || outPath.isEmpty()) {
                                   result.error("ARG_ERR", "Missing url or outPath", null)
                                   return@setMethodCallHandler
@@ -118,6 +119,10 @@ jobs:
                                       req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
                                       req.addOption("--no-playlist")
                                       req.addOption("--no-mtime")
+                                      req.addOption("--extractor-args", "youtube:player_client=android_vr,tv_embedded,ios")
+                                      if (cookiesPath.isNotEmpty() && File(cookiesPath).exists()) {
+                                          req.addOption("--cookies", cookiesPath)
+                                      }
                                       req.addOption("-o", outPath)
                                       YoutubeDL.getInstance().execute(req)
                                       val ok = outFile.exists() && outFile.length() > 1024
@@ -130,7 +135,7 @@ jobs:
                                       }
                                   } catch (t: Throwable) {
                                       Handler(Looper.getMainLooper()).post {
-                                          result.error("YTDL_ERR", "${t.javaClass.simpleName}: ${t.message}", null)
+                                          result.error("YTDL_ERR", "${t.javaClass.simpleName}:${t.message}", null)
                                       }
                                   }
                               }.start()
