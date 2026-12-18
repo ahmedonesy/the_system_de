@@ -334,7 +334,7 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                       children: [
                         Text(
                           'المستوى ${_getLevel(widget.xp)}',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: kCyan,
@@ -342,7 +342,7 @@ class _HunterEvolutionWidgetState extends State<HunterEvolutionWidget>
                         ),
                         Text(
                           '${widget.xp} XP',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: kGold,
@@ -4797,7 +4797,7 @@ $chunkSrt''';
           type: BottomNavigationBarType.fixed,
           backgroundColor: kBg,
           selectedItemColor: kCyan,
-          unselectedItemColor: Colors.white45,
+          unselectedItemColor: Colors.white54,
           selectedFontSize: 11,
           unselectedFontSize: 10,
           items: [
