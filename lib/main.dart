@@ -890,9 +890,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _storageOk = true;
   int _xp = 0;
 
-  // API & Chunked Analyzer state
+  // API, Cookies & Chunked Analyzer state
   String _apiKey = '';
   String _apiModel = 'gemini-2.5-flash';
+  String _cookiesPath = '';
   MediaSourceItem? _activeBridgeMedia;
   String? _detectedClipJson;
   String _lastDismissedClip = '';
@@ -1032,7 +1033,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final bundle = jsonEncode({
         'version': 9,
         'exported_at_ms': DateTime.now().millisecondsSinceEpoch,
-        'meta': {'xp': _xp, 'api_key': _apiKey, 'api_model': _apiModel},
+        'meta': {
+          'xp': _xp,
+          'api_key': _apiKey,
+          'api_model': _apiModel,
+          'cookies_path': _cookiesPath,
+        },
         'vocabulary': _vocab.map((e) => e.toJson()).toList(),
         'media': _mediaList.map((e) => e.toJson()).toList(),
         'shadows': _shadows.map((e) => e.toJson()).toList(),
@@ -1369,7 +1375,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  // Embedded yt-dlp engine via MethodChannel (shows exact error if any)
+  // Embedded yt-dlp engine via MethodChannel (android_vr + optional cookies.txt)
   Future<void> _downloadYoutubeAudio(MediaSourceItem media) async {
     if (media.url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1386,6 +1392,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final res = await _ytdlpChannel.invokeMethod<String>('downloadAudio', {
         'url': media.url.trim(),
         'outPath': targetPath,
+        'cookiesPath': _cookiesPath,
       });
 
       if (res == null || !File(res).existsSync()) {
@@ -1926,6 +1933,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _apiKey = (meta['api_key'] ?? '').toString();
       final savedModel = (meta['api_model'] ?? '').toString().trim();
       if (savedModel.isNotEmpty) _apiModel = savedModel;
+      _cookiesPath = (meta['cookies_path'] ?? '').toString();
       _mediaList = media;
       _shadows = shadows;
     });
@@ -1937,6 +1945,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'xp': _xp,
       'api_key': _apiKey,
       'api_model': _apiModel,
+      'cookies_path': _cookiesPath,
     });
   }
 
@@ -2204,6 +2213,26 @@ $chunkSrt''';
     }
   }
 
+  Future<void> _pickCookiesFile(StateSetter setModalState) async {
+    try {
+      final picked = await FilePicker.pickFile(type: FileType.any);
+      if (picked == null) return;
+      final base = await LocalStore.getWritableDir();
+      if (base == null) return;
+      final dest = File('$base/yt_cookies.txt');
+      final path = picked.path;
+      if (path != null && path.isNotEmpty) {
+        await File(path).copy(dest.path);
+      } else {
+        final bytes = await picked.readAsBytes();
+        await dest.writeAsBytes(bytes, flush: true);
+      }
+      setState(() => _cookiesPath = dest.path);
+      await _saveMeta();
+      setModalState(() {});
+    } catch (_) {}
+  }
+
   void _openApiSettingsDialog() {
     final keyCtrl = TextEditingController(text: _apiKey);
     final modelCtrl = TextEditingController(text: _apiModel);
@@ -2215,79 +2244,144 @@ $chunkSrt''';
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    '⚙️ إعدادات المحلّل الذاتي (Gemini API)',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: kBlue,
-                    ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final hasCookies =
+              _cookiesPath.isNotEmpty && File(_cookiesPath).existsSync();
+          return SafeArea(
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 16,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        '⚙️ إعدادات المحلّل الذاتي و yt-dlp',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: kBlue,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'يُحفظ المفتاح وملف الكوكيز محلياً على جهازك فقط.',
+                        style: TextStyle(fontSize: 12, color: Colors.white60),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: keyCtrl,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'Gemini API Key (من Google AI Studio)',
+                          filled: true,
+                          fillColor: kBg,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: modelCtrl,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'اسم النموذج (مثال: gemini-2.5-flash)',
+                          filled: true,
+                          fillColor: kBg,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: kBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: hasCookies ? kGreen : kBorder,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              hasCookies
+                                  ? '🍪 ملف cookies.txt مفعّل (لتجاوز Please sign in)'
+                                  : '🍪 ملف cookies.txt (اختياري إذا طلب يوتيوب تسجيل الدخول)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: hasCookies ? kGreen : Colors.white70,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DuoButton(
+                                    label: hasCookies
+                                        ? 'تغيير cookies.txt'
+                                        : 'إرفاق cookies.txt',
+                                    icon: Icons.cookie,
+                                    color: kBlue,
+                                    shadowColor: kBlueDark,
+                                    verticalPadding: 8,
+                                    fontSize: 12,
+                                    onPressed: () =>
+                                        _pickCookiesFile(setModalState),
+                                  ),
+                                ),
+                                if (hasCookies) ...[
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: kRed),
+                                    onPressed: () {
+                                      setState(() => _cookiesPath = '');
+                                      _saveMeta();
+                                      setModalState(() {});
+                                    },
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      DuoButton(
+                        label: 'حفظ الإعدادات',
+                        icon: Icons.save,
+                        color: kGreen,
+                        shadowColor: kGreenDark,
+                        onPressed: () {
+                          setState(() {
+                            _apiKey = keyCtrl.text.trim();
+                            _apiModel = modelCtrl.text.trim().isEmpty
+                                ? 'gemini-2.5-flash'
+                                : modelCtrl.text.trim();
+                          });
+                          _saveMeta();
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('✅ تم حفظ الإعدادات بنجاح'),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'يُحفظ المفتاح محلياً على جهازك فقط. عند إضافته، يحلّل التطبيق كل فيديو تلقائياً بنسبة 100% بتقسيم ذكي للدفعات.',
-                    style: TextStyle(fontSize: 12, color: Colors.white60),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: keyCtrl,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'Gemini API Key (من Google AI Studio)',
-                      filled: true,
-                      fillColor: kBg,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: modelCtrl,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم النموذج (مثال: gemini-2.5-flash)',
-                      filled: true,
-                      fillColor: kBg,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  DuoButton(
-                    label: 'حفظ الإعدادات',
-                    icon: Icons.save,
-                    color: kGreen,
-                    shadowColor: kGreenDark,
-                    onPressed: () {
-                      setState(() {
-                        _apiKey = keyCtrl.text.trim();
-                        _apiModel = modelCtrl.text.trim().isEmpty
-                            ? 'gemini-2.5-flash'
-                            : modelCtrl.text.trim();
-                      });
-                      _saveMeta();
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('✅ تم حفظ إعدادات API')),
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -3118,18 +3212,11 @@ $chunkSrt''';
     );
   }
 
-  void _saveCueAsShadow(MediaSourceItem media, TimedCue cue) {
+  bool _saveCueAsShadow(MediaSourceItem media, TimedCue cue) {
     final exists = _shadows.any(
       (s) => s.textDe.toLowerCase() == cue.text.toLowerCase(),
     );
-    if (exists) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('ℹ️ هذه الجملة محفوظة مسبقاً في مكتبة الجمل.'),
-        ),
-      );
-      return;
-    }
+    if (exists) return false;
     final item = ShadowSentenceItem(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       textDe: cue.text,
@@ -3144,11 +3231,7 @@ $chunkSrt''';
       _shadows.insert(0, item);
     });
     LocalStore.saveShadows(_shadows);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('⭐ تم حفظ الجملة مع الصوت الأصلي في شاشة الشادوينغ!'),
-      ),
-    );
+    return true;
   }
 
   void _openShadowingReader(MediaSourceItem media) {
@@ -3169,6 +3252,10 @@ $chunkSrt''';
           final canPlay = currentCue != null &&
               currentCue.hasTiming &&
               media.hasAudioFile;
+          final isSaved = currentCue != null &&
+              _shadows.any(
+                (s) => s.textDe.toLowerCase() == currentCue.text.toLowerCase(),
+              );
           return SafeArea(
             child: Directionality(
               textDirection: TextDirection.rtl,
@@ -3190,6 +3277,24 @@ $chunkSrt''';
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: kBlue,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kGold.withAlpha(35),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '⭐ ${_shadows.length}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: kGold,
                               ),
                             ),
                           ),
@@ -3238,7 +3343,10 @@ $chunkSrt''';
                           decoration: BoxDecoration(
                             color: kCard,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: kBorder, width: 1.5),
+                            border: Border.all(
+                              color: isSaved ? kGreen : kBorder,
+                              width: 1.5,
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3358,13 +3466,19 @@ $chunkSrt''';
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: DuoButton(
-                                      label: 'حفظ الجملة',
-                                      icon: Icons.bookmark_add,
-                                      color: kGold,
-                                      shadowColor: kGoldDark,
-                                      textColor: Colors.black,
-                                      onPressed: () =>
-                                          _saveCueAsShadow(media, currentCue),
+                                      label: isSaved ? '✅ تم الحفظ' : 'حفظ الجملة',
+                                      icon: isSaved
+                                          ? Icons.check_circle
+                                          : Icons.bookmark_add,
+                                      color: isSaved ? kGreen : kGold,
+                                      shadowColor:
+                                          isSaved ? kGreenDark : kGoldDark,
+                                      textColor:
+                                          isSaved ? Colors.white : Colors.black,
+                                      onPressed: () {
+                                        _saveCueAsShadow(media, currentCue);
+                                        setModalState(() {});
+                                      },
                                     ),
                                   ),
                                 ],
@@ -5589,7 +5703,7 @@ $chunkSrt''';
         ),
         actions: [
           IconButton(
-            tooltip: 'إعدادات Gemini API',
+            tooltip: 'إعدادات Gemini API و cookies',
             icon: Icon(
               Icons.settings,
               color: _apiKey.isNotEmpty ? kGreen : Colors.white70,
