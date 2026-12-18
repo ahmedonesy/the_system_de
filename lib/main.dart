@@ -1369,7 +1369,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  // Embedded yt-dlp engine via MethodChannel (guaranteed offline download)
+  // Embedded yt-dlp engine via MethodChannel (shows exact error if any)
   Future<void> _downloadYoutubeAudio(MediaSourceItem media) async {
     if (media.url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1383,23 +1383,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (dir == null) throw Exception('مجلد التخزين غير متاح');
       final targetPath = '${dir.path}/audio_${media.id}.m4a';
 
-      String? savedPath;
-      try {
-        final res = await _ytdlpChannel.invokeMethod<String>('downloadAudio', {
-          'url': media.url.trim(),
-          'outPath': targetPath,
-        });
-        if (res != null && File(res).existsSync()) {
-          savedPath = res;
-        }
-      } catch (_) {}
+      final res = await _ytdlpChannel.invokeMethod<String>('downloadAudio', {
+        'url': media.url.trim(),
+        'outPath': targetPath,
+      });
 
-      if (savedPath == null) {
-        throw Exception('فشل محرك yt-dlp في تحميل هذا الرابط');
+      if (res == null || !File(res).existsSync()) {
+        throw Exception('لم يتم إنشاء ملف الصوت');
       }
 
       setState(() {
-        media.audioPath = savedPath!;
+        media.audioPath = res;
         _downloadingMediaId = null;
       });
       await LocalStore.saveMedia(_mediaList);
@@ -1413,13 +1407,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
         );
       }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() => _downloadingMediaId = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 7),
+            content: Text(
+              '⚠️ خطأ yt-dlp: ${e.message ?? e.code}',
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _downloadingMediaId = null);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            duration: const Duration(seconds: 7),
             content: Text(
-              '⚠️ تعذّر التحميل (${e.toString().split('\n').first}). يمكنك استخدام «إرفاق من الهاتف».',
+              '⚠️ تعذّر التحميل: ${e.toString().split('\n').first}',
             ),
           ),
         );
