@@ -119,9 +119,10 @@ jobs:
                                       req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
                                       req.addOption("--no-playlist")
                                       req.addOption("--no-mtime")
-                                      req.addOption("--extractor-args", "youtube:player_client=android_vr,tv_embedded,ios")
                                       if (cookiesPath.isNotEmpty() && File(cookiesPath).exists()) {
                                           req.addOption("--cookies", cookiesPath)
+                                      } else {
+                                          req.addOption("--extractor-args", "youtube:player_client=android_vr,tv_embedded")
                                       }
                                       req.addOption("-o", outPath)
                                       YoutubeDL.getInstance().execute(req)
@@ -135,7 +136,7 @@ jobs:
                                       }
                                   } catch (t: Throwable) {
                                       Handler(Looper.getMainLooper()).post {
-                                          result.error("YTDL_ERR", "${t.javaClass.simpleName}:${t.message}", null)
+                                          result.error("YTDL_ERR", "${t.javaClass.simpleName}: ${t.message}", null)
                                       }
                                   }
                               }.start()
