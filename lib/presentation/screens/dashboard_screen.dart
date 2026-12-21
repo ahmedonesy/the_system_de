@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/arise_theme.dart';
 import '../../core/utils/time_formatter.dart';
+import '../../data/ai/ai_provider_client.dart';
+import '../../domain/models/ai_extraction.dart';
 import '../../domain/models/media_lesson.dart';
 import '../state/app_controller.dart';
+import '../widgets/living_hero_card.dart';
 import 'shadowing_studio_screen.dart';
+import 'youtube_browser_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -22,21 +26,28 @@ class DashboardScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final stats = controller.stats;
-        final rankColor = AriseTheme.rankColor(stats.rank);
         final lessons = controller.lessons;
         final dueCount = controller.dueCards.length;
+        final hasAnyAiKey =
+            controller.configuredProviders.values.any((v) => v == true);
 
         return RefreshIndicator(
           onRefresh: controller.refreshAll,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _buildHunterStatusCard(context, stats, rankColor),
-              const SizedBox(height: 14),
+              LivingHeroCard(stats: stats),
+              const SizedBox(height: 12),
+              if (!hasAnyAiKey) ...[
+                _QuickApiSetupBanner(
+                  onOpenSetup: () => _showQuickApiDialog(context),
+                ),
+                const SizedBox(height: 12),
+              ],
               _buildDailyQuestCard(context, stats, dueCount),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               _buildQuickActionsGrid(context, dueCount),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -60,7 +71,7 @@ class DashboardScreen extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
-                      'No lessons yet. Import a video/SRT in Shadowing or paste pipe-delimited sentences in Vault.',
+                      'No lessons yet. Open YouTube Browser to download audio + subtitles!',
                       style: TextStyle(color: AriseTheme.textSecondary),
                     ),
                   ),
@@ -80,7 +91,7 @@ class DashboardScreen extends StatelessWidget {
                         },
                       ),
                     ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               _buildStorageCard(controller),
             ],
           ),
@@ -89,101 +100,10 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHunterStatusCard(
-    BuildContext context,
-    dynamic stats,
-    Color rankColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          colors: [
-            AriseTheme.bgElevated,
-            rankColor.withValues(alpha: 0.14),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: rankColor.withValues(alpha: 0.55), width: 1.2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: rankColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: rankColor),
-                ),
-                child: Text(
-                  stats.rank.toUpperCase(),
-                  style: TextStyle(
-                    color: rankColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  stats.hunterTitle,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              Text(
-                'LV.${stats.level}',
-                style: const TextStyle(
-                  color: AriseTheme.neonCyan,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: stats.levelProgress,
-              minHeight: 8,
-              backgroundColor: AriseTheme.bgVoid,
-              valueColor: AlwaysStoppedAnimation<Color>(rankColor),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${stats.xp} / ${stats.nextLevelTargetXp} XP',
-                style: const TextStyle(
-                  color: AriseTheme.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-              Text(
-                'Streak: ${stats.streakDays}d • Shadowed: ${stats.totalShadowedCues}',
-                style: const TextStyle(
-                  color: AriseTheme.neonCyan,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+  Future<void> _showQuickApiDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const _QuickApiVaultDialog(),
     );
   }
 
@@ -195,7 +115,7 @@ class DashboardScreen extends StatelessWidget {
     final completed = stats.dailyXp >= stats.dailyGoalXp;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -213,7 +133,7 @@ class DashboardScreen extends StatelessWidget {
                     'DAILY QUEST: FSP & B2 ACQUISITION',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: 12,
                       letterSpacing: 0.7,
                     ),
                   ),
@@ -229,7 +149,7 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
@@ -241,9 +161,9 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
-              '$dueCount SRS reviews due • ${stats.totalReviews} total verified reviews',
+              '$dueCount SRS quests due • ${stats.totalShadowedCues} shadowed cues',
               style: const TextStyle(
                 color: AriseTheme.textSecondary,
                 fontSize: 12,
@@ -260,24 +180,31 @@ class DashboardScreen extends StatelessWidget {
       children: [
         Expanded(
           child: _ActionTile(
-            icon: Icons.record_voice_over,
-            title: 'Shadowing',
-            subtitle: 'Video + Synced SRT',
-            accent: AriseTheme.neonCyan,
-            onTap: () => onNavigateTab(1),
+            icon: Icons.smart_display,
+            title: 'YouTube',
+            subtitle: 'Browser + Audio',
+            accent: AriseTheme.alertCrimson,
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const YouTubeBrowserScreen(),
+                ),
+              );
+              await AppController.instance.refreshAll();
+            },
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: _ActionTile(
             icon: Icons.style,
             title: 'SRS ($dueCount)',
-            subtitle: 'Error-weighted',
+            subtitle: 'Audio Examples',
             accent: AriseTheme.arcaneViolet,
             onTap: () => onNavigateTab(2),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: _ActionTile(
             icon: Icons.psychology,
@@ -326,6 +253,154 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickApiSetupBanner extends StatelessWidget {
+  const _QuickApiSetupBanner({required this.onOpenSetup});
+
+  final VoidCallback onOpenSetup;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AriseTheme.arcaneViolet.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AriseTheme.arcaneViolet.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.vpn_key_outlined, color: AriseTheme.arcaneViolet),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Connect AI Key (Encrypted On-Device)',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+                Text(
+                  'Add Gemini, Groq, or OpenRouter key once to unlock Elena & auto-translation.',
+                  style: TextStyle(color: AriseTheme.textSecondary, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: onOpenSetup,
+            child: const Text('Setup'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickApiVaultDialog extends StatefulWidget {
+  const _QuickApiVaultDialog();
+
+  @override
+  State<_QuickApiVaultDialog> createState() => _QuickApiVaultDialogState();
+}
+
+class _QuickApiVaultDialogState extends State<_QuickApiVaultDialog> {
+  final _keyCtrl = TextEditingController();
+  AiProviderType _provider = AiProviderType.gemini;
+  bool _testing = false;
+  String _status = '';
+
+  @override
+  void dispose() {
+    _keyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveAndTest() async {
+    final key = _keyCtrl.text.trim();
+    if (key.isEmpty) return;
+    setState(() {
+      _testing = true;
+      _status = 'Saving & testing connection...';
+    });
+
+    final ctrl = AppController.instance;
+    await ctrl.saveApiKey(_provider, key);
+    await ctrl.setActiveProvider(_provider);
+
+    try {
+      await AiProviderClient.instance.generateText(
+        provider: _provider,
+        model: ctrl.providerModels[_provider] ?? _provider.defaultModel,
+        systemPrompt: 'Reply with OK',
+        userPrompt: 'Ping',
+        useCache: false,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_provider.displayName} connected & verified!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _status = 'Saved locally, test failed: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AriseTheme.bgSurface,
+      title: const Text('Quick API Key Vault'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<AiProviderType>(
+            initialValue: _provider,
+            decoration: const InputDecoration(labelText: 'AI Provider'),
+            items: AiProviderType.values
+                .map(
+                  (p) => DropdownMenuItem(value: p, child: Text(p.displayName)),
+                )
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setState(() => _provider = v);
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _keyCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Paste API Key (Never leaves device)',
+            ),
+          ),
+          if (_status.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              _status,
+              style: const TextStyle(fontSize: 11, color: AriseTheme.neonCyan),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _testing ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _testing ? null : _saveAndTest,
+          child: Text(_testing ? 'Testing...' : 'Save & Test'),
+        ),
+      ],
     );
   }
 }

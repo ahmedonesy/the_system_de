@@ -82,6 +82,7 @@ class _ElenaScreenState extends State<ElenaScreen> {
         recentHistory: controller.elenaMessages,
         provider: provider,
         model: model,
+        modelsByProvider: controller.providerModels,
         cancelToken: cancelToken,
       );
 

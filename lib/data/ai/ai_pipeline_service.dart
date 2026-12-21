@@ -2,7 +2,24 @@ import 'dart:convert';
 
 import '../../domain/models/ai_extraction.dart';
 import '../../domain/models/elena_message.dart';
+import '../../domain/models/subtitle_cue.dart';
 import 'ai_provider_client.dart';
+
+class AiExtractedVocab {
+  const AiExtractedVocab({
+    required this.wordDe,
+    required this.meaningAr,
+    required this.wordType,
+    required this.cefrLevel,
+    required this.notes,
+  });
+
+  final String wordDe;
+  final String meaningAr;
+  final String wordType;
+  final String cefrLevel;
+  final String notes;
+}
 
 class AiPipelineService {
   AiPipelineService._();
@@ -22,19 +39,23 @@ Analyze the provided German sentence or short clinical passage and return ONLY v
   "verbPrepositions": ["verb + prep + Case (e.g. leiden unter + Dativ)"],
   "redewendungen": ["idiomatic expressions or fixed Redemittel"],
   "synonymClusters": ["verb-family or clinical/general synonym cluster"],
-  "grammarSummary": "concise breakdown of syntax, cases, Nebensätze, Konjunktiv/Passiv"
+  "grammarSummary": "concise breakdown of syntax, cases, Nebensätze, Konjunktiv/Passiv",
+  "keyVocab": [
+    {"wordDe": "leiden unter (+Dat)", "meaningAr": "يعاني من", "wordType": "Verb+Präp", "cefrLevel": "B2"}
+  ]
 }
 ''';
 
-  Future<AiExtractionResult> extractLinguistics({
+  Future<(AiExtractionResult, List<AiExtractedVocab>)> extractLinguisticsDetailed({
     required String germanText,
     required AiProviderType provider,
-    required String model,
+    required Map<AiProviderType, String> modelsByProvider,
     AiCancelToken? cancelToken,
   }) async {
-    final raw = await AiProviderClient.instance.generateText(
-      provider: provider,
-      model: model,
+    final (raw, _, _) =
+        await AiProviderClient.instance.generateTextWithFailover(
+      primaryProvider: provider,
+      modelsByProvider: modelsByProvider,
       systemPrompt: _extractionSystemPrompt,
       userPrompt: germanText,
       jsonMode: true,
@@ -44,10 +65,101 @@ Analyze the provided German sentence or short clinical passage and return ONLY v
 
     final cleaned = _stripMarkdownJsonFence(raw);
     final decoded = jsonDecode(cleaned) as Map<String, dynamic>;
-    return AiExtractionResult.fromJson(
+    final result = AiExtractionResult.fromJson(
       decoded,
       fallbackSource: germanText,
     );
+
+    final vocabList = <AiExtractedVocab>[];
+    final rawVocab = decoded['keyVocab'];
+    if (rawVocab is List) {
+      for (final item in rawVocab) {
+        if (item is Map<String, dynamic>) {
+          final w = (item['wordDe'] ?? '').toString().trim();
+          final m = (item['meaningAr'] ?? '').toString().trim();
+          if (w.isNotEmpty) {
+            vocabList.add(
+              AiExtractedVocab(
+                wordDe: w,
+                meaningAr: m,
+                wordType: (item['wordType'] ?? 'Ausdruck').toString().trim(),
+                cefrLevel:
+                    (item['cefrLevel'] ?? result.cefrLevel).toString().trim(),
+                notes: result.grammarSummary,
+              ),
+            );
+          }
+        }
+      }
+    }
+    return (result, vocabList);
+  }
+
+  Future<AiExtractionResult> extractLinguistics({
+    required String germanText,
+    required AiProviderType provider,
+    required String model,
+    AiCancelToken? cancelToken,
+  }) async {
+    final (res, _) = await extractLinguisticsDetailed(
+      germanText: germanText,
+      provider: provider,
+      modelsByProvider: {provider: model},
+      cancelToken: cancelToken,
+    );
+    return res;
+  }
+
+  /// Translates a batch of [SubtitleCue]s into Arabic while preserving cue indices.
+  Future<List<SubtitleCue>> translateCuesBatch({
+    required List<SubtitleCue> cues,
+    required AiProviderType provider,
+    required Map<AiProviderType, String> modelsByProvider,
+    AiCancelToken? cancelToken,
+  }) async {
+    if (cues.isEmpty) return cues;
+    final updated = List<SubtitleCue>.from(cues);
+
+    const chunkSize = 18;
+    for (var start = 0; start < updated.length; start += chunkSize) {
+      if (cancelToken?.isCancelled == true) break;
+      final end = (start + chunkSize).clamp(0, updated.length);
+      final slice = updated.sublist(start, end);
+      final payload = [
+        for (var i = 0; i < slice.length; i++)
+          {'i': i, 'de': slice[i].textDe},
+      ];
+
+      final (raw, _, _) =
+          await AiProviderClient.instance.generateTextWithFailover(
+        primaryProvider: provider,
+        modelsByProvider: modelsByProvider,
+        systemPrompt:
+            'Translate German subtitle cues to concise natural Arabic. Return ONLY JSON: {"items":[{"i":0,"ar":"..."}]}',
+        userPrompt: jsonEncode(payload),
+        jsonMode: true,
+        useCache: true,
+        cancelToken: cancelToken,
+      );
+
+      try {
+        final decoded =
+            jsonDecode(_stripMarkdownJsonFence(raw)) as Map<String, dynamic>;
+        final items = decoded['items'];
+        if (items is List) {
+          for (final item in items) {
+            if (item is Map<String, dynamic>) {
+              final idx = item['i'] as int?;
+              final ar = (item['ar'] ?? '').toString().trim();
+              if (idx != null && idx >= 0 && idx < slice.length && ar.isNotEmpty) {
+                updated[start + idx] = updated[start + idx].copyWith(textAr: ar);
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return updated;
   }
 
   Future<String> askElena({
@@ -56,6 +168,7 @@ Analyze the provided German sentence or short clinical passage and return ONLY v
     required List<ElenaMessage> recentHistory,
     required AiProviderType provider,
     required String model,
+    Map<AiProviderType, String>? modelsByProvider,
     AiCancelToken? cancelToken,
   }) async {
     final systemPrompt = _buildElenaPrompt(mode);
@@ -65,9 +178,10 @@ Analyze the provided German sentence or short clinical passage and return ONLY v
         .map((m) => AiChatTurn(role: m.role, content: m.content))
         .toList();
 
-    return AiProviderClient.instance.generateText(
-      provider: provider,
-      model: model,
+    final (reply, _, _) =
+        await AiProviderClient.instance.generateTextWithFailover(
+      primaryProvider: provider,
+      modelsByProvider: modelsByProvider ?? {provider: model},
       systemPrompt: systemPrompt,
       userPrompt: userInput,
       history: turns,
@@ -75,6 +189,7 @@ Analyze the provided German sentence or short clinical passage and return ONLY v
       useCache: false,
       cancelToken: cancelToken,
     );
+    return reply;
   }
 
   String _buildElenaPrompt(ElenaDrillMode mode) {

@@ -15,6 +15,7 @@ import '../../domain/models/media_lesson.dart';
 import '../../domain/models/srs_card.dart';
 import '../state/app_controller.dart';
 import 'shadowing_studio_screen.dart';
+import 'youtube_browser_screen.dart';
 
 class LessonsScreen extends StatefulWidget {
   const LessonsScreen({super.key});
@@ -32,105 +33,181 @@ class _LessonsScreenState extends State<LessonsScreen> {
       builder: (context, _) {
         final lessons = controller.lessons;
         return Scaffold(
-          body: RefreshIndicator(
-            onRefresh: controller.refreshAll,
-            child: lessons.isEmpty
-                ? ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: const [
-                      SizedBox(height: 60),
-                      Icon(
-                        Icons.movie_filter_outlined,
-                        size: 56,
-                        color: AriseTheme.textSecondary,
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                child: InkWell(
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const YouTubeBrowserScreen(),
                       ),
-                      SizedBox(height: 16),
-                      Text(
-                        'No Shadowing Lessons Yet',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                    );
+                    await controller.refreshAll();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: LinearGradient(
+                        colors: [
+                          AriseTheme.alertCrimson.withValues(alpha: 0.22),
+                          AriseTheme.bgElevated,
+                        ],
+                      ),
+                      border: Border.all(
+                        color: AriseTheme.alertCrimson.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.smart_display,
+                          color: AriseTheme.alertCrimson,
+                          size: 28,
                         ),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Tap + to import local video/audio + SRT/VTT or download media offline with resume/retry.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AriseTheme.textSecondary),
-                      ),
-                    ],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                    itemCount: lessons.length,
-                    itemBuilder: (context, idx) {
-                      final lesson = lessons[idx];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          leading: CircleAvatar(
-                            backgroundColor:
-                                AriseTheme.neonCyan.withValues(alpha: 0.14),
-                            child: Icon(
-                              lesson.sourceType == MediaSourceType.video
-                                  ? Icons.videocam
-                                  : lesson.sourceType == MediaSourceType.audio
-                                      ? Icons.audiotrack
-                                      : Icons.notes,
-                              color: AriseTheme.neonCyan,
-                            ),
-                          ),
-                          title: Text(
-                            lesson.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${lesson.cefrLevel} • ${lesson.domainTag} • ${lesson.cueCount} cues'
-                              '${lesson.hasMedia ? ' • Offline Media Ready' : ' • Text/Cue Mode'}',
-                              style: const TextStyle(
-                                color: AriseTheme.textSecondary,
-                                fontSize: 12,
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'YouTube Browser & Audio Downloader',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
                               ),
-                            ),
-                          ),
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (value) async {
-                              if (value == 'open') {
-                                await _openStudio(lesson);
-                              } else if (value == 'delete' && lesson.id != null) {
-                                await DatabaseService.instance
-                                    .deleteLesson(lesson.id!);
-                                await controller.refreshAll();
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'open',
-                                child: Text('Open Shadowing Studio'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete Lesson'),
+                              SizedBox(height: 2),
+                              Text(
+                                'Browse YouTube, extract German SRT + download M4A audio offline',
+                                style: TextStyle(
+                                  color: AriseTheme.textSecondary,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ),
-                          onTap: () => _openStudio(lesson),
                         ),
-                      );
-                    },
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          size: 16,
+                          color: AriseTheme.alertCrimson,
+                        ),
+                      ],
+                    ),
                   ),
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: controller.refreshAll,
+                  child: lessons.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(24),
+                          children: const [
+                            SizedBox(height: 40),
+                            Icon(
+                              Icons.movie_filter_outlined,
+                              size: 56,
+                              color: AriseTheme.textSecondary,
+                            ),
+                            SizedBox(height: 16),
+                            Text(
+                              'No Shadowing Lessons Yet',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Tap YouTube Browser above or + below to import video/audio + SRT.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: AriseTheme.textSecondary),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
+                          itemCount: lessons.length,
+                          itemBuilder: (context, idx) {
+                            final lesson = lessons[idx];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                leading: CircleAvatar(
+                                  backgroundColor: AriseTheme.neonCyan
+                                      .withValues(alpha: 0.14),
+                                  child: Icon(
+                                    lesson.sourceType == MediaSourceType.video
+                                        ? Icons.videocam
+                                        : lesson.sourceType ==
+                                                MediaSourceType.audio
+                                            ? Icons.audiotrack
+                                            : Icons.notes,
+                                    color: AriseTheme.neonCyan,
+                                  ),
+                                ),
+                                title: Text(
+                                  lesson.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '${lesson.cefrLevel} • ${lesson.domainTag} • ${lesson.cueCount} cues'
+                                    '${lesson.hasMedia ? ' • Offline Audio/Video Ready' : ' • Text Mode'}',
+                                    style: const TextStyle(
+                                      color: AriseTheme.textSecondary,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                trailing: PopupMenuButton<String>(
+                                  onSelected: (value) async {
+                                    if (value == 'open') {
+                                      await _openStudio(lesson);
+                                    } else if (value == 'delete' &&
+                                        lesson.id != null) {
+                                      await DatabaseService.instance
+                                          .deleteLesson(lesson.id!);
+                                      await controller.refreshAll();
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'open',
+                                      child: Text('Open Shadowing Studio'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Delete Lesson'),
+                                    ),
+                                  ],
+                                ),
+                                onTap: () => _openStudio(lesson),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _showImportDialog,
             icon: const Icon(Icons.add),
-            label: const Text('Add Lesson'),
+            label: const Text('Local / URL'),
           ),
         );
       },
@@ -246,7 +323,8 @@ class _ImportLessonSheetState extends State<_ImportLessonSheet> {
       if (_pickedMediaFile != null) {
         setState(() => _statusText = 'Copying media to offline vault...');
         localMediaPath = await MediaStorageService.instance
-            .copyLocalFileToMedia(_pickedMediaFile!, _pickedMediaName ?? 'media.mp4');
+            .copyLocalFileToMedia(
+                _pickedMediaFile!, _pickedMediaName ?? 'media.mp4');
         sourceType = _detectSourceType(localMediaPath);
       } else if (remoteUrl.isNotEmpty) {
         _cancelToken = AiCancelToken();
@@ -304,6 +382,11 @@ class _ImportLessonSheetState extends State<_ImportLessonSheet> {
                 cefrLevel: c.cefrLevel,
                 domainTag: _domainTag,
                 isClinical: c.isClinical,
+                audioPath: localMediaPath,
+                audioStartMs: c.startMs,
+                audioEndMs: c.endMs,
+                exampleDe: c.textDe,
+                exampleAr: c.textAr,
                 frequencyScore: c.isClinical ? 1.3 : 1.0,
                 nextReviewAtMs: nowMs,
               ),
@@ -350,7 +433,7 @@ class _ImportLessonSheetState extends State<_ImportLessonSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Import Shadowing Lesson',
+              'Import Local Lesson / Direct URL',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
@@ -427,8 +510,8 @@ class _ImportLessonSheetState extends State<_ImportLessonSheet> {
             TextField(
               controller: _urlController,
               decoration: const InputDecoration(
-                labelText: 'Or Direct Media URL (HTTP Range Resume)',
-                hintText: 'https://.../german_clip.mp4',
+                labelText: 'Or Direct MP4/M4A URL (HTTP Range Resume)',
+                hintText: 'https://.../german_clip.m4a',
               ),
             ),
             const SizedBox(height: 10),

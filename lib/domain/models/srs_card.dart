@@ -21,6 +21,11 @@ class SrsCard {
     this.idioms = const [],
     this.synonymFamily = const [],
     this.notes = '',
+    this.audioPath,
+    this.audioStartMs = 0,
+    this.audioEndMs = 0,
+    this.exampleDe = '',
+    this.exampleAr = '',
     this.easeFactor = 2.5,
     this.intervalDays = 0,
     this.repetitions = 0,
@@ -44,6 +49,11 @@ class SrsCard {
   final List<String> idioms;
   final List<String> synonymFamily;
   final String notes;
+  final String? audioPath;
+  final int audioStartMs;
+  final int audioEndMs;
+  final String exampleDe;
+  final String exampleAr;
   final double easeFactor;
   final int intervalDays;
   final int repetitions;
@@ -53,6 +63,9 @@ class SrsCard {
   final int nextReviewAtMs;
   final int lastReviewedAtMs;
   final bool isSuspended;
+
+  bool get hasAudioExample =>
+      audioPath != null && audioPath!.trim().isNotEmpty && audioEndMs > audioStartMs;
 
   SrsCard copyWith({
     int? id,
@@ -67,6 +80,11 @@ class SrsCard {
     List<String>? idioms,
     List<String>? synonymFamily,
     String? notes,
+    String? audioPath,
+    int? audioStartMs,
+    int? audioEndMs,
+    String? exampleDe,
+    String? exampleAr,
     double? easeFactor,
     int? intervalDays,
     int? repetitions,
@@ -90,6 +108,11 @@ class SrsCard {
       idioms: idioms ?? this.idioms,
       synonymFamily: synonymFamily ?? this.synonymFamily,
       notes: notes ?? this.notes,
+      audioPath: audioPath ?? this.audioPath,
+      audioStartMs: audioStartMs ?? this.audioStartMs,
+      audioEndMs: audioEndMs ?? this.audioEndMs,
+      exampleDe: exampleDe ?? this.exampleDe,
+      exampleAr: exampleAr ?? this.exampleAr,
       easeFactor: easeFactor ?? this.easeFactor,
       intervalDays: intervalDays ?? this.intervalDays,
       repetitions: repetitions ?? this.repetitions,
@@ -116,6 +139,11 @@ class SrsCard {
       'idioms_json': jsonEncode(idioms),
       'synonym_family_json': jsonEncode(synonymFamily),
       'notes': notes,
+      'audio_path': audioPath,
+      'audio_start_ms': audioStartMs,
+      'audio_end_ms': audioEndMs,
+      'example_de': exampleDe,
+      'example_ar': exampleAr,
       'ease_factor': easeFactor,
       'interval_days': intervalDays,
       'repetitions': repetitions,
@@ -142,6 +170,11 @@ class SrsCard {
       idioms: _decodeList(map['idioms_json'] as String?),
       synonymFamily: _decodeList(map['synonym_family_json'] as String?),
       notes: (map['notes'] as String?) ?? '',
+      audioPath: map['audio_path'] as String?,
+      audioStartMs: (map['audio_start_ms'] as int?) ?? 0,
+      audioEndMs: (map['audio_end_ms'] as int?) ?? 0,
+      exampleDe: (map['example_de'] as String?) ?? '',
+      exampleAr: (map['example_ar'] as String?) ?? '',
       easeFactor: (map['ease_factor'] as num?)?.toDouble() ?? 2.5,
       intervalDays: (map['interval_days'] as int?) ?? 0,
       repetitions: (map['repetitions'] as int?) ?? 0,
