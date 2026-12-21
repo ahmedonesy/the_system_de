@@ -56,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.0"
+          TAG="v2.0.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/app/outputs/flutter-apk/arise-the-system-de.apk --clobber
           else

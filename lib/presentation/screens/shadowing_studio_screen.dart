@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/theme/arise_theme.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../data/ai/ai_pipeline_service.dart';
+import '../../data/audio/precision_audio_player.dart';
 import '../../data/local/database_service.dart';
 import '../../data/local/media_storage_service.dart';
 import '../../domain/models/ai_extraction.dart';
@@ -74,6 +75,10 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
 
   StreamSubscription<void>? _playerCompleteSub;
 
+  bool get _isAudioLesson =>
+      widget.lesson.sourceType == MediaSourceType.audio &&
+      widget.lesson.hasMedia;
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +100,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     _playerCompleteSub?.cancel();
     _videoController?.removeListener(_onMediaTick);
     _videoController?.dispose();
+    PrecisionAudioPlayer.instance.stop();
     _userPlaybackPlayer.dispose();
     _recorder.dispose();
     _cueScrollController.dispose();
@@ -146,7 +152,6 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     final posMs = vc.value.position.inMilliseconds;
     final playing = vc.value.isPlaying;
 
-    // Locate active cue by millisecond interval
     var newIdx = _activeCueIndex;
     for (var i = 0; i < _cues.length; i++) {
       final c = _cues[i];
@@ -156,7 +161,6 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
       }
     }
 
-    // Handle A-B loop
     if (playing && _loopStartMs != null && _loopEndMs != null) {
       if (posMs >= _loopEndMs!) {
         vc.seekTo(Duration(milliseconds: _loopStartMs!));
@@ -213,9 +217,15 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
         _countdownTimer = null;
         setState(() => _countdownRemainingMs = 0);
         if (loopBack) {
-          _videoController?.seekTo(Duration(milliseconds: cue.startMs));
+          if (_isAudioLesson) {
+            _playExactCueClip(cue);
+          } else {
+            _videoController?.seekTo(Duration(milliseconds: cue.startMs));
+            _videoController?.play();
+          }
+        } else {
+          _videoController?.play();
         }
-        _videoController?.play();
       } else {
         setState(() => _countdownRemainingMs = next);
       }
@@ -224,7 +234,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
 
   void _scrollToCue(int idx) {
     if (!_cueScrollController.hasClients) return;
-    final targetOffset = (idx * 108.0).clamp(
+    final targetOffset = (idx * 114.0).clamp(
       0.0,
       _cueScrollController.position.maxScrollExtent,
     );
@@ -232,6 +242,30 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
       targetOffset,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
+    );
+  }
+
+  /// Plays an exact ExoPlayer [ClippingAudioSource] slice for audio lessons.
+  Future<void> _playExactCueClip(SubtitleCue cue) async {
+    final path = widget.lesson.localMediaPath;
+    if (path == null || path.isEmpty) return;
+
+    await _videoController?.pause();
+    await PrecisionAudioPlayer.instance.playSegment(
+      audioPath: path,
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+      speed: _playbackSpeed,
+      onCompleted: () {
+        if (!mounted) return;
+        if (_loopCurrentCue) {
+          if (_silenceGapMs > 0) {
+            _triggerShadowingPause(cue, loopBack: true);
+          } else {
+            _playExactCueClip(cue);
+          }
+        }
+      },
     );
   }
 
@@ -244,9 +278,26 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
       _countdownRemainingMs = 0;
     });
     final cue = _cues[idx];
-    if (_isMediaReady && _videoController != null) {
+    if (_isAudioLesson) {
+      await _playExactCueClip(cue);
+    } else if (_isMediaReady && _videoController != null) {
       await _videoController!.seekTo(Duration(milliseconds: cue.startMs));
       await _videoController!.play();
+    }
+  }
+
+  Future<void> _nudgeActiveCue({int startDelta = 0, int endDelta = 0}) async {
+    if (_cues.isEmpty || _activeCueIndex >= _cues.length) return;
+    final cue = _cues[_activeCueIndex];
+    final nextStart = (cue.startMs + startDelta).clamp(0, 86400000);
+    final nextEnd = (cue.endMs + endDelta).clamp(nextStart + 250, 86400000);
+
+    final updated = cue.copyWith(startMs: nextStart, endMs: nextEnd);
+    setState(() => _cues[_activeCueIndex] = updated);
+    await DatabaseService.instance.updateCue(updated);
+
+    if (_isAudioLesson) {
+      await _playExactCueClip(updated);
     }
   }
 
@@ -254,6 +305,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     if (!_isMediaReady || _videoController == null) return;
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    await PrecisionAudioPlayer.instance.stop();
     if (_videoController!.value.isPlaying) {
       await _videoController!.pause();
       await _persistLastPlayed();
@@ -313,6 +365,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     if (_isPlaying) {
       await _videoController?.pause();
     }
+    await PrecisionAudioPlayer.instance.stop();
 
     final recDir = await MediaStorageService.instance.getRecordingsDirectory();
     final fileName =
@@ -344,13 +397,14 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     if (_isPlaying) {
       await _videoController?.pause();
     }
+    await PrecisionAudioPlayer.instance.stop();
 
     await _userPlaybackPlayer.play(DeviceFileSource(path));
     if (!mounted) return;
     setState(() => _isPlayingRecording = true);
   }
 
-  /// Side-by-side comparison: plays the native cue audio slice, then immediately plays user's recording.
+  /// Side-by-side comparison: plays native sample-accurate clip then user's recording.
   Future<void> _compareSideBySide(SubtitleCue cue) async {
     final path = cue.recordingPath;
     if (path == null || !await File(path).exists()) {
@@ -364,7 +418,22 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     _abComparisonTimer?.cancel();
     await _userPlaybackPlayer.stop();
 
-    if (_isMediaReady && _videoController != null) {
+    if (_isAudioLesson && widget.lesson.localMediaPath != null) {
+      setState(() => _isComparingSideBySide = true);
+      await PrecisionAudioPlayer.instance.playSegment(
+        audioPath: widget.lesson.localMediaPath!,
+        startMs: cue.startMs,
+        endMs: cue.endMs,
+        speed: _playbackSpeed,
+        onCompleted: () async {
+          if (!mounted) return;
+          await _userPlaybackPlayer.play(DeviceFileSource(path));
+          if (mounted) {
+            setState(() => _isPlayingRecording = true);
+          }
+        },
+      );
+    } else if (_isMediaReady && _videoController != null) {
       setState(() => _isComparingSideBySide = true);
       await _videoController!.seekTo(Duration(milliseconds: cue.startMs));
       await _videoController!.play();
@@ -393,10 +462,11 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
     });
 
     try {
-      final result = await AiPipelineService.instance.extractLinguistics(
+      final (result, keyVocab) =
+          await AiPipelineService.instance.extractLinguisticsDetailed(
         germanText: cue.textDe,
         provider: controller.activeProvider,
-        model: controller.activeModel,
+        modelsByProvider: controller.providerModels,
         cancelToken: token,
       );
 
@@ -413,12 +483,14 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
       );
 
       await DatabaseService.instance.updateCue(updatedCue);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+      // Save main sentence card linked to exact millisecond audio clip
       await DatabaseService.instance.insertSrsCard(
         SrsCard(
           cueId: updatedCue.id,
           frontDe: updatedCue.textDe,
-          backTranslation:
-              '${updatedCue.textAr} • ${updatedCue.textEn}',
+          backTranslation: '${updatedCue.textAr} • ${updatedCue.textEn}',
           cefrLevel: updatedCue.cefrLevel,
           domainTag: result.domainTag,
           isClinical: updatedCue.isClinical,
@@ -427,10 +499,37 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
           idioms: updatedCue.idioms,
           synonymFamily: updatedCue.synonymFamily,
           notes: updatedCue.notes,
+          audioPath: widget.lesson.localMediaPath,
+          audioStartMs: updatedCue.startMs,
+          audioEndMs: updatedCue.endMs,
+          exampleDe: updatedCue.textDe,
+          exampleAr: updatedCue.textAr,
           frequencyScore: updatedCue.isClinical ? 1.35 : 1.0,
-          nextReviewAtMs: DateTime.now().millisecondsSinceEpoch,
+          nextReviewAtMs: nowMs,
         ),
       );
+
+      // Save every extracted key vocabulary word linked to this exact audio sentence clip!
+      for (final v in keyVocab) {
+        await DatabaseService.instance.insertSrsCard(
+          SrsCard(
+            cueId: updatedCue.id,
+            frontDe: v.wordDe,
+            backTranslation: v.meaningAr,
+            cefrLevel: v.cefrLevel,
+            domainTag: v.wordType,
+            isClinical: updatedCue.isClinical,
+            notes: v.notes,
+            audioPath: widget.lesson.localMediaPath,
+            audioStartMs: updatedCue.startMs,
+            audioEndMs: updatedCue.endMs,
+            exampleDe: updatedCue.textDe,
+            exampleAr: updatedCue.textAr,
+            frequencyScore: 1.25,
+            nextReviewAtMs: nowMs,
+          ),
+        );
+      }
 
       if (!mounted) return;
       setState(() {
@@ -440,8 +539,10 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
       await controller.refreshAll();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cue analyzed & synced to SRS deck!'),
+        SnackBar(
+          content: Text(
+            'Extracted + ${keyVocab.length} vocab cards linked to exact audio clip!',
+          ),
         ),
       );
     } catch (e) {
@@ -605,11 +706,11 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
                       Expanded(
                         child: Text(
                           _isMediaReady
-                              ? 'Audio Shadowing Mode'
+                              ? 'Precision Audio Clipping Mode (ExoPlayer)'
                               : 'Text & Recording Shadowing Mode',
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -662,7 +763,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
             ),
           if (_isMediaReady && vc != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               child: Row(
                 children: [
                   Text(
@@ -757,7 +858,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
 
   Widget _buildControlsBar(SubtitleCue? activeCue) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: const BoxDecoration(
         color: AriseTheme.bgElevated,
         border: Border(bottom: BorderSide(color: AriseTheme.borderCyan)),
@@ -775,9 +876,17 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
                 icon: const Icon(Icons.skip_previous),
               ),
               IconButton.filled(
-                tooltip: _isPlaying ? 'Pause' : 'Play',
-                onPressed: _isMediaReady ? _togglePlayPause : null,
-                icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                tooltip: _isAudioLesson
+                    ? 'Play Exact Clip'
+                    : (_isPlaying ? 'Pause' : 'Play'),
+                onPressed: _isAudioLesson && activeCue != null
+                    ? () => _playExactCueClip(activeCue)
+                    : (_isMediaReady ? _togglePlayPause : null),
+                icon: Icon(
+                  _isAudioLesson
+                      ? Icons.play_circle_fill
+                      : (_isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
               ),
               IconButton(
                 tooltip: 'Next Cue',
@@ -826,7 +935,34 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          if (activeCue != null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ActionChip(
+                    label: const Text('Start -100ms'),
+                    onPressed: () => _nudgeActiveCue(startDelta: -100),
+                  ),
+                  const SizedBox(width: 4),
+                  ActionChip(
+                    label: const Text('Start +100ms'),
+                    onPressed: () => _nudgeActiveCue(startDelta: 100),
+                  ),
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    label: const Text('End -100ms'),
+                    onPressed: () => _nudgeActiveCue(endDelta: -100),
+                  ),
+                  const SizedBox(width: 4),
+                  ActionChip(
+                    label: const Text('End +100ms'),
+                    onPressed: () => _nudgeActiveCue(endDelta: 100),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -912,7 +1048,7 @@ class _ShadowingStudioScreenState extends State<ShadowingStudioScreen> {
                   ),
                   const SizedBox(width: 8),
                   const Text(
-                    'Analyzing cue with AI...',
+                    'Analyzing cue & linking vocab audio...',
                     style: TextStyle(fontSize: 11, color: AriseTheme.neonCyan),
                   ),
                   TextButton(
@@ -1027,7 +1163,7 @@ class _CueCard extends StatelessWidget {
                       ),
                     ),
                   IconButton(
-                    tooltip: 'AI Extract (CEFR, Rektion, Synonyms)',
+                    tooltip: 'AI Extract + Link Vocab Audio',
                     constraints: const BoxConstraints(),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     onPressed: onExtractAi,

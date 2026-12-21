@@ -13,7 +13,7 @@ class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
 
   static const String dbFileName = 'arise_system_de.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _db;
 
@@ -47,7 +47,44 @@ class DatabaseService {
         await _createSchema(db);
         await _seedInitialData(db);
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _safeAddColumn(db, 'srs_cards', 'audio_path TEXT');
+          await _safeAddColumn(
+            db,
+            'srs_cards',
+            'audio_start_ms INTEGER NOT NULL DEFAULT 0',
+          );
+          await _safeAddColumn(
+            db,
+            'srs_cards',
+            'audio_end_ms INTEGER NOT NULL DEFAULT 0',
+          );
+          await _safeAddColumn(
+            db,
+            'srs_cards',
+            "example_de TEXT NOT NULL DEFAULT ''",
+          );
+          await _safeAddColumn(
+            db,
+            'srs_cards',
+            "example_ar TEXT NOT NULL DEFAULT ''",
+          );
+        }
+      },
     );
+  }
+
+  Future<void> _safeAddColumn(
+    Database db,
+    String table,
+    String columnDef,
+  ) async {
+    try {
+      await db.execute('ALTER TABLE $table ADD COLUMN $columnDef');
+    } catch (_) {
+      // Column already exists
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -108,6 +145,11 @@ class DatabaseService {
         idioms_json TEXT NOT NULL DEFAULT '[]',
         synonym_family_json TEXT NOT NULL DEFAULT '[]',
         notes TEXT NOT NULL DEFAULT '',
+        audio_path TEXT,
+        audio_start_ms INTEGER NOT NULL DEFAULT 0,
+        audio_end_ms INTEGER NOT NULL DEFAULT 0,
+        example_de TEXT NOT NULL DEFAULT '',
+        example_ar TEXT NOT NULL DEFAULT '',
         ease_factor REAL NOT NULL DEFAULT 2.5,
         interval_days INTEGER NOT NULL DEFAULT 0,
         repetitions INTEGER NOT NULL DEFAULT 0,
@@ -248,6 +290,10 @@ class DatabaseService {
           idioms: cue.idioms,
           synonymFamily: cue.synonymFamily,
           notes: cue.notes,
+          exampleDe: cue.textDe,
+          exampleAr: cue.textAr,
+          audioStartMs: cue.startMs,
+          audioEndMs: cue.endMs,
           frequencyScore: cue.isClinical ? 1.4 : 1.15,
           nextReviewAtMs: nowMs,
         ).toMap(),
@@ -316,9 +362,26 @@ class DatabaseService {
       }
       for (var i = 0; i < cards.length; i++) {
         final linkedCueId = i < insertedCueIds.length ? insertedCueIds[i] : null;
+        final linkedCue = i < cues.length ? cues[i] : null;
         await txn.insert(
           'srs_cards',
-          cards[i].copyWith(cueId: linkedCueId).toMap(),
+          cards[i]
+              .copyWith(
+                cueId: linkedCueId,
+                audioStartMs: cards[i].audioStartMs == 0 && linkedCue != null
+                    ? linkedCue.startMs
+                    : cards[i].audioStartMs,
+                audioEndMs: cards[i].audioEndMs == 0 && linkedCue != null
+                    ? linkedCue.endMs
+                    : cards[i].audioEndMs,
+                exampleDe: cards[i].exampleDe.isEmpty && linkedCue != null
+                    ? linkedCue.textDe
+                    : cards[i].exampleDe,
+                exampleAr: cards[i].exampleAr.isEmpty && linkedCue != null
+                    ? linkedCue.textAr
+                    : cards[i].exampleAr,
+              )
+              .toMap(),
         );
       }
     });
@@ -332,6 +395,31 @@ class DatabaseService {
       cue.toMap(),
       where: 'id = ?',
       whereArgs: [cue.id],
+    );
+    // Keep linked SRS card timings synchronized with fine-tuned cue boundaries
+    await db.update(
+      'srs_cards',
+      {
+        'audio_start_ms': cue.startMs,
+        'audio_end_ms': cue.endMs,
+      },
+      where: 'cue_id = ?',
+      whereArgs: [cue.id],
+    );
+  }
+
+  Future<int> linkAudioToLessonCards({
+    required int lessonId,
+    required String audioPath,
+  }) async {
+    final db = await database;
+    return db.rawUpdate(
+      '''
+      UPDATE srs_cards
+      SET audio_path = ?
+      WHERE cue_id IN (SELECT id FROM cues WHERE lesson_id = ?)
+      ''',
+      [audioPath, lessonId],
     );
   }
 
@@ -352,13 +440,23 @@ class DatabaseService {
     return cards.take(limit).toList();
   }
 
-  Future<List<SrsCard>> getAllCards({int limit = 200}) async {
+  Future<List<SrsCard>> getAllCards({int limit = 250, String query = ''}) async {
     final db = await database;
-    final rows = await db.query(
-      'srs_cards',
-      orderBy: 'error_weight DESC, next_review_at_ms ASC',
-      limit: limit,
-    );
+    final clean = query.trim();
+    final rows = clean.isEmpty
+        ? await db.query(
+            'srs_cards',
+            orderBy: 'id DESC',
+            limit: limit,
+          )
+        : await db.query(
+            'srs_cards',
+            where:
+                'front_de LIKE ? OR back_translation LIKE ? OR example_de LIKE ?',
+            whereArgs: ['%$clean%', '%$clean%', '%$clean%'],
+            orderBy: 'id DESC',
+            limit: limit,
+          );
     return rows.map(SrsCard.fromMap).toList();
   }
 

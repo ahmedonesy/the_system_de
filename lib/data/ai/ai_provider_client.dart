@@ -32,6 +32,56 @@ class AiProviderClient {
 
   final Random _random = Random();
 
+  Future<(String, AiProviderType, String)> generateTextWithFailover({
+    required AiProviderType primaryProvider,
+    required Map<AiProviderType, String> modelsByProvider,
+    required String systemPrompt,
+    required String userPrompt,
+    List<AiChatTurn> history = const [],
+    bool jsonMode = false,
+    bool useCache = true,
+    AiCancelToken? cancelToken,
+  }) async {
+    final ordered = <AiProviderType>[
+      primaryProvider,
+      ...AiProviderType.values.where((p) => p != primaryProvider),
+    ];
+
+    Object? lastErr;
+    for (final p in ordered) {
+      if (cancelToken?.isCancelled == true) {
+        throw const AiException('Request cancelled.', isCancelled: true);
+      }
+      final key = await VaultService.instance.getApiKey(p);
+      if (key == null || key.isEmpty) continue;
+
+      final model = modelsByProvider[p] ?? p.defaultModel;
+      try {
+        final text = await generateText(
+          provider: p,
+          model: model,
+          systemPrompt: systemPrompt,
+          userPrompt: userPrompt,
+          history: history,
+          jsonMode: jsonMode,
+          useCache: useCache,
+          cancelToken: cancelToken,
+        );
+        return (text, p, model);
+      } on AiException catch (e) {
+        if (e.isCancelled) rethrow;
+        lastErr = e;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+
+    if (lastErr != null) throw lastErr;
+    throw const AiException(
+      'No API key stored for any AI provider. Add one in Quick Setup or Vault & Sync.',
+    );
+  }
+
   Future<String> generateText({
     required AiProviderType provider,
     required String model,
