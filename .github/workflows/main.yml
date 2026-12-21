@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -37,11 +40,28 @@ jobs:
         run: flutter test
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/arise-the-system-de.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: arise-the-system-de-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/arise-the-system-de.apk
           retention-days: 30
+
+      - name: Publish GitHub Release with Direct APK Link
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/app/outputs/flutter-apk/arise-the-system-de.apk --clobber
+          else
+            gh release create "$TAG" build/app/outputs/flutter-apk/arise-the-system-de.apk \
+              --target "${{ github.sha }}" \
+              --title "ARISE • THE SYSTEM DE $TAG" \
+              --notes "Native Android APK release build (offline-first SQLite, Shadowing Studio, Multi-Provider AI, Elena Coach, SRS & Solo Leveling XP/Ranks)."
+          fi
